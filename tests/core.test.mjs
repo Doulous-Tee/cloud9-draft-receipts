@@ -25,7 +25,8 @@ test("grades punish small samples", () => {
 test("draft order has 10 bans and 10 picks per standard pro format", () => {
   assert.equal(DRAFT_ORDER.length, 20);
   assert.equal(DRAFT_ORDER.filter((s) => s.type === "pick").length, 10);
-  assert.deepEqual(DRAFT_ORDER.slice(6, 12).map((s) => s.side), ["blue", "red", "red", "blue", "blue", "red"]);
+  assert.deepEqual(DRAFT_ORDER.slice(6, 12).map((s) => s.drafter), ["first", "second", "second", "first", "first", "second"]);
+  assert.deepEqual(DRAFT_ORDER.slice(12, 16).map((s) => s.drafter), ["second", "first", "second", "first"]);
 });
 
 function fullDraft(series, champs) { for (const c of champs) series.act(c); }
@@ -44,6 +45,16 @@ test("fearless locks picks (not bans) for both teams in later games", () => {
   s.startGame("OPP");
   assert.throws(() => s.act(picks[0]), DraftError);
   s.act(CH[0]); // banned last game, legal now
+});
+
+test("2026 First Selection: red side can draft first", () => {
+  const s = new FearlessSeries({ bestOf: 3, teamA: "C9", teamB: "OPP" });
+  s.startGame("C9", "OPP"); // C9 blue, OPP drafts first
+  const a = s.act("X");
+  assert.equal(a.team, "OPP");
+  assert.equal(a.side, "red");
+  assert.equal(s.nextAction().team, "C9");
+  assert.equal(s.nextAction().side, "blue");
 });
 
 test("cannot reuse a champion within a draft, and skipping is bans-only", () => {
@@ -124,7 +135,8 @@ test("claim checker separates supported, contradicted and unproven", () => {
   assert.equal(checkClaim(DATA, { team: "OPP", verb: "bans", champion: "Rell", threshold: 0.8 }).verdict, "unproven");
   assert.equal(checkClaim(DATA, { team: "NOPE", verb: "bans", champion: "Rell" }).verdict, "no-record");
   const r = checkClaim(DATA, { team: "OPP", verb: "firstPicks", champion: "Azir", threshold: 0.5, minGame: 1, maxGame: 1 });
-  assert.equal(r.evidence.n, 3);
-  assert.equal(r.evidence.k, 3);
-  assert.match(r.summary, /3\/3/);
+  // only the 2 game-1s where OPP made the opening pick count (in the third, the other team picked first)
+  assert.equal(r.evidence.n, 2);
+  assert.equal(r.evidence.k, 2);
+  assert.match(r.summary, /2\/2/);
 });

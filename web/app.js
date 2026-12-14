@@ -1,5 +1,5 @@
 import { FearlessSeries } from "./core/draft.js";
-import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn } from "./core/tendencies.js";
+import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn, draftPosition } from "./core/tendencies.js";
 import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
 
@@ -20,7 +20,7 @@ async function loadData() {
       const data = await res.json();
       $("source").textContent = label + " · " + data.games.length + " games";
       $("source").className = "source " + cls;
-      return data.games;
+      return data.games.filter((g) => !g.quality); // skip games whose draft record failed the pipeline's checks
     } catch { /* try next */ }
   }
   throw new Error("No data found. Run the pipeline or scripts/make-demo.mjs.");
@@ -58,6 +58,11 @@ function renderScout() {
   const sh = fearlessShift(GAMES, team, { limit: 4, filters });
   $("scout-shift").innerHTML = "<h4>Game 1 <small>(" + sh.game1.games + " games)</small></h4>" + list(sh.game1.picks, undefined, 4) +
     "<h4>Game 2+ <small>(" + sh.later.games + " games)</small></h4>" + list(sh.later.picks, undefined, 4);
+  const dp = draftPosition(GAMES, team, filters);
+  $("scout-dp").innerHTML = dp.overall.n
+    ? evRow("Takes first pick (all)", dp.overall) + evRow("…when on blue side", dp.blue) + evRow("…when on red side", dp.red) +
+      '<p class="nums">Since 2026, side and first pick are chosen separately ("First Selection"). In 2025 blue always picked first.</p>'
+    : '<div class="empty">No draft-order record.</div>';
   $("scout-pools").innerHTML = playerPools(GAMES, team, filters).filter((p) => p.games >= 2).slice(0, 10).map((p) =>
     '<div class="pool"><h4>' + esc(p.name) + " <small>" + esc(p.role || "") + " · " + p.games + " games</small></h4>" + list(p.champions, undefined, 5) + "</div>").join("");
 }
@@ -77,13 +82,16 @@ function runClaim(claim) {
 
 function claimFromForm() {
   return { team: $("c-team").value, verb: $("c-verb").value, champion: $("c-champ").value.trim(), threshold: Number($("c-th").value) / 100,
-    side: $("c-side").value || null, minGame: Number($("c-game").value) };
+    side: $("c-side").value || null, minGame: Number($("c-game").value), since: $("c-since").value || null };
 }
 
 function exampleClaims() {
   // Suggest claims a coach might hear: the opponent's top ban and top first pick at ambitious thresholds.
   const out = [];
-  for (const t of TEAMS.slice(0, 3)) {
+  const c9 = TEAMS.find((t) => /cloud9/i.test(t.team));
+  const featured = c9 ? [c9, ...TEAMS.filter((t) => t !== c9 && GAMES.some((g) => [g.blue.team, g.red.team].includes(c9.team) && [g.blue.team, g.red.team].includes(t.team))).slice(0, 2)] : TEAMS.slice(0, 3);
+  if (c9) out.push({ team: c9.team, verb: "draftsFirst", champion: "", threshold: 0.5, side: "red", minGame: 1, since: "2026-01-01" });
+  for (const t of featured) {
     const ban = championRates(GAMES, t.team, "ban")[0];
     const fp = championRates(GAMES, t.team, "firstPick")[0];
     if (ban) out.push({ team: t.team, verb: "bans", champion: ban.champion, threshold: 0.75, side: null, minGame: 1 });
@@ -93,7 +101,7 @@ function exampleClaims() {
   $("c-examples").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     const c = out[Number(b.dataset.ex)];
     $("c-team").value = c.team; $("c-verb").value = c.verb; $("c-champ").value = c.champion; $("c-th").value = Math.round(c.threshold * 100);
-    $("c-side").value = ""; $("c-game").value = "1";
+    $("c-side").value = c.side || ""; $("c-game").value = "1"; $("c-since").value = c.since || "";
     runClaim(c);
   }));
 }
@@ -106,7 +114,7 @@ function newSeries() {
   $("d-error").textContent = "";
   if (us === opp) { $("d-error").textContent = "Pick two different teams."; return; }
   series = new FearlessSeries({ bestOf: Number($("d-bo").value), teamA: us, teamB: opp, resetFinalGame: $("d-reset").checked });
-  series.startGame(us);
+  series.startGame(us, us);
   renderDraft();
 }
 
@@ -122,7 +130,7 @@ function renderDraft() {
   $("d-status").innerHTML = series.isOver
     ? "<b>Series over:</b> " + esc(us) + " " + series.wins(us) + " – " + series.wins(opp) + " " + esc(opp)
     : "<b>Game " + series.gameNumber + "</b> of Bo" + series.bestOf + " · " + esc(us) + " " + series.wins(us) + " – " + series.wins(opp) + " " + esc(opp) +
-      (next ? " · Next: <b>" + next.side + " " + next.type + "</b> (" + esc(next.side === "blue" ? cur.blueTeam : cur.redTeam) + ")" : " · Draft complete");
+      (next ? " · Next: <b>" + esc(next.team) + " " + next.type + "</b> (" + next.side + " side, " + (next.drafter === "first" ? "first" : "second") + " drafter)" : " · Draft complete");
 
   const board = ["blue", "red"].map((side) => {
     const team = cur ? (side === "blue" ? cur.blueTeam : cur.redTeam) : "";
@@ -134,7 +142,8 @@ function renderDraft() {
         return '<div class="slot ' + type + (a ? " filled" : "") + (isNext ? " next" : "") + '">' + (a ? esc(a.champion ?? "(none)") : type) + "</div>";
       }).join("") + "</div>";
     };
-    return '<div class="side ' + side + '"><h4>' + side.toUpperCase() + " · " + esc(team) + "</h4>" + slots("ban") + slots("pick") + "</div>";
+    const firstTag = cur && cur.firstTeam === team ? ' <small class="fp">FIRST PICK</small>' : "";
+    return '<div class="side ' + side + '"><h4>' + side.toUpperCase() + " · " + esc(team) + firstTag + "</h4>" + slots("ban") + slots("pick") + "</div>";
   }).join("");
   $("d-board").innerHTML = board;
 
@@ -159,9 +168,9 @@ function renderDraft() {
 
   $("d-finish").innerHTML = cur && !next
     ? "Who won game " + series.gameNumber + "? " + series.teams.map((t) => '<button data-w="' + esc(t) + '">' + esc(t) + "</button>").join("")
-    : (!cur && !series.isOver ? "Who takes blue side in game " + (series.games.length + 1) + "? " + series.teams.map((t) => '<button data-b="' + esc(t) + '">' + esc(t) + "</button>").join("") : "");
+    : (!cur && !series.isOver ? "Game " + (series.games.length + 1) + ": blue side <select id='d-blue'>" + series.teams.map((t) => "<option>" + esc(t) + "</option>").join("") + "</select> first pick <select id='d-first'>" + series.teams.map((t) => "<option>" + esc(t) + "</option>").join("") + "</select> <button data-b='1' class='primary'>Start game</button>" : "");
   $("d-finish").querySelectorAll("button[data-w]").forEach((b) => b.addEventListener("click", () => { series.finishGame(b.dataset.w); renderDraft(); }));
-  $("d-finish").querySelectorAll("button[data-b]").forEach((b) => b.addEventListener("click", () => { series.startGame(b.dataset.b); renderDraft(); }));
+  $("d-finish").querySelectorAll("button[data-b]").forEach((b) => b.addEventListener("click", () => { series.startGame($("d-blue").value, $("d-first").value); renderDraft(); }));
 }
 
 // ---------- Boot ----------
@@ -182,14 +191,20 @@ async function main() {
   fillSelect($("c-team"), TEAMS);
   fillSelect($("d-us"), TEAMS, c9 ? c9.team : TEAMS[0].team);
   fillSelect($("d-opp"), TEAMS, TEAMS.find((t) => t.team !== $("d-us").value).team);
-  if (c9) $("scout-team").value = TEAMS.find((t) => t !== c9).team;
+  if (c9) {
+    // default the opponent to Cloud9's most frequent opponent in the data
+    const freq = new Map();
+    for (const g of GAMES) if (g.blue.team === c9.team || g.red.team === c9.team) { const o = g.blue.team === c9.team ? g.red.team : g.blue.team; freq.set(o, (freq.get(o) || 0) + 1); }
+    const top = [...freq].sort((a, b) => b[1] - a[1])[0];
+    if (top) { $("scout-team").value = top[0]; $("d-opp").value = top[0]; }
+  }
   ["scout-team", "scout-side", "scout-since"].forEach((id) => $(id).addEventListener("change", renderScout));
   renderScout();
 
   exampleClaims();
   $("c-check").addEventListener("click", () => {
     const c = claimFromForm();
-    if (!c.champion) { $("c-result").innerHTML = '<div class="card empty">Enter a champion.</div>'; return; }
+    if (!c.champion && c.verb !== "draftsFirst") { $("c-result").innerHTML = '<div class="card empty">Enter a champion.</div>'; return; }
     runClaim(c);
   });
 

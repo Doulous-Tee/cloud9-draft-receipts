@@ -99,7 +99,8 @@ for (let round = 0; round < 4; round++) {
         const players = { blue: [], red: [] };
         const sideTeam = { blue, red };
         const remainingRoles = { blue: [...ROLES], red: [...ROLES] };
-        for (const step of DRAFT_ORDER) {
+        for (const s0 of DRAFT_ORDER) {
+          const step = { ...s0, side: s0.drafter === "first" ? "blue" : "red" }; // demo: blue drafts first (2025 rule)
           const me = sideTeam[step.side];
           const opp = sideTeam[step.side === "blue" ? "red" : "blue"];
           let champion;

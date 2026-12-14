@@ -1,11 +1,12 @@
 // Claim checker: test a scouting claim against the record before drafting around it.
 import { evidence, describe, pct } from "./evidence.js";
-import { gamesOf, teamActions, firstAction, sideOf, opponentOf } from "./tendencies.js";
+import { gamesOf, teamActions, firstAction, sideOf, opponentOf, draftedFirst } from "./tendencies.js";
 
 export const VERBS = Object.freeze({
   bans: "bans",
   picks: "picks",
-  firstPicks: "first-picks",
+  firstPicks: "first-picks (when drafting first)",
+  draftsFirst: "takes first pick",
 });
 
 /**
@@ -23,11 +24,13 @@ export function checkClaim(games, claim) {
   if (!(threshold > 0 && threshold <= 1)) throw new RangeError("threshold must be in (0, 1]");
   const filters = { side: claim.side || null, minGame: claim.minGame || 1, maxGame: claim.maxGame || 99, since: claim.since || null };
   let pool = gamesOf(games, team, filters);
-  if (verb !== "picks") pool = pool.filter((g) => g.actions && g.actions.length);
+  if (verb === "bans" || verb === "draftsFirst") pool = pool.filter((g) => g.actions && g.actions.length);
+  if (verb === "firstPicks") pool = pool.filter((g) => draftedFirst(g, team) === true); // only games where they had the opening pick
   const receipts = pool.map((g) => {
     let hit;
     if (verb === "bans") hit = teamActions(g, team, "ban").includes(champion);
     else if (verb === "picks") hit = teamActions(g, team, "pick").includes(champion);
+    else if (verb === "draftsFirst") hit = draftedFirst(g, team) === true;
     else hit = firstAction(g, team, "pick") === champion;
     return { seriesId: g.seriesId, gameNumber: g.gameNumber, date: g.date, side: sideOf(g, team), opponent: opponentOf(g, team), tournament: g.tournament, hit };
   });
@@ -42,7 +45,7 @@ export function checkClaim(games, claim) {
 }
 
 export function claimText(c) {
-  const parts = [c.team, VERBS[c.verb], c.champion, "in at least " + pct(c.threshold ?? 0.5) + " of games"];
+  const parts = [c.team, VERBS[c.verb], c.verb === "draftsFirst" ? null : c.champion, "in at least " + pct(c.threshold ?? 0.5) + " of games"].filter(Boolean);
   if (c.side) parts.push("on " + c.side + " side");
   if (c.minGame > 1) parts.push("from game " + c.minGame + " of a series");
   if (c.since) parts.push("since " + c.since);

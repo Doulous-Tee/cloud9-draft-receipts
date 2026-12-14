@@ -1,12 +1,22 @@
 // Fearless Draft rules engine: pro tournament draft order plus series-wide champion lockouts.
+//
+// Rules sources (checked Dec 2026):
+//  - Fearless Draft: "champions picked in previous games of a best-of-series become unavailable for both
+//    teams in subsequent games" (LoL Esports, "Fearless Draft Takes Over 2025"). Bans do not lock.
+//    No official deciding-game reset was found, so resetFinalGame defaults to false.
+//  - 2026 "First Selection": side (blue/red) and draft order (first/second) are chosen separately
+//    (LoL Esports, "Season Start 2026"). So the order below is written in terms of the FIRST and
+//    SECOND drafter, not blue and red. In 2025 the blue side always drafted first.
+//  - The 20-step order (6 bans, 6 picks, 4 bans, 4 picks) matches every complete draft in the official
+//    GRID data for the 2025-2026 LCK, LEC, LCS and LTA (see pipeline tests / METHODOLOGY.md).
 
-/** Standard pro draft order (20 actions). */
+/** Pro draft order (20 actions) by drafter: "first" = the team with first pick. */
 export const DRAFT_ORDER = Object.freeze([
-  ["blue", "ban"], ["red", "ban"], ["blue", "ban"], ["red", "ban"], ["blue", "ban"], ["red", "ban"],
-  ["blue", "pick"], ["red", "pick"], ["red", "pick"], ["blue", "pick"], ["blue", "pick"], ["red", "pick"],
-  ["red", "ban"], ["blue", "ban"], ["red", "ban"], ["blue", "ban"],
-  ["red", "pick"], ["blue", "pick"], ["blue", "pick"], ["red", "pick"],
-].map(([side, type], i) => Object.freeze({ index: i, side, type })));
+  ["first", "ban"], ["second", "ban"], ["first", "ban"], ["second", "ban"], ["first", "ban"], ["second", "ban"],
+  ["first", "pick"], ["second", "pick"], ["second", "pick"], ["first", "pick"], ["first", "pick"], ["second", "pick"],
+  ["second", "ban"], ["first", "ban"], ["second", "ban"], ["first", "ban"],
+  ["second", "pick"], ["first", "pick"], ["first", "pick"], ["second", "pick"],
+].map(([drafter, type], i) => Object.freeze({ index: i, drafter, type })));
 
 export class DraftError extends Error {}
 
@@ -14,7 +24,7 @@ export class DraftError extends Error {}
  * A Fearless series. Champions picked in a completed game are locked for BOTH teams
  * in every later game of the series. Bans never lock.
  * Option resetFinalGame: if true, the deciding game of the series (e.g. game 5 of a Bo5)
- * re-opens every champion. Leagues have differed here, so it is configurable and off by default.
+ * re-opens every champion. This is NOT in the official rules; it exists for custom scrim formats.
  */
 export class FearlessSeries {
   constructor({ bestOf = 5, teamA = "Team A", teamB = "Team B", resetFinalGame = false } = {}) {
@@ -23,7 +33,7 @@ export class FearlessSeries {
     this.bestOf = bestOf;
     this.teams = [teamA, teamB];
     this.resetFinalGame = resetFinalGame;
-    this.games = []; // completed: {blueTeam, redTeam, actions, winner}
+    this.games = []; // completed: {blueTeam, redTeam, firstTeam, actions, winner}
     this.current = null;
   }
 
@@ -40,23 +50,32 @@ export class FearlessSeries {
     const next = this.games.length + 1;
     if (this.resetFinalGame && next === this.bestOf) return new Set();
     const locked = new Set();
-    for (const g of this.games) for (const a of g.actions) if (a.type === "pick") locked.add(a.champion);
+    for (const g of this.games) for (const a of g.actions) if (a.type === "pick" && a.champion) locked.add(a.champion);
     return locked;
   }
 
-  startGame(blueTeam) {
+  /**
+   * Start the next game. blueTeam plays blue side; firstTeam drafts first (defaults to blueTeam,
+   * which is the 2025 rule; under 2026 First Selection they can differ).
+   */
+  startGame(blueTeam, firstTeam = blueTeam) {
     if (this.isOver) throw new DraftError("series is over");
     if (this.current) throw new DraftError("finish the current game first");
     if (!this.teams.includes(blueTeam)) throw new DraftError("unknown team " + blueTeam);
+    if (!this.teams.includes(firstTeam)) throw new DraftError("unknown team " + firstTeam);
     const redTeam = this.teams.find((t) => t !== blueTeam);
-    this.current = { blueTeam, redTeam, actions: [], locked: this.lockedChampions() };
+    const secondTeam = this.teams.find((t) => t !== firstTeam);
+    this.current = { blueTeam, redTeam, firstTeam, secondTeam, actions: [], locked: this.lockedChampions() };
     return this.current;
   }
 
-  /** The next required action, or null when the draft is complete. */
+  /** The next required action ({index, drafter, type, team, side}), or null when the draft is complete. */
   nextAction() {
     if (!this.current) return null;
-    return DRAFT_ORDER[this.current.actions.length] ?? null;
+    const step = DRAFT_ORDER[this.current.actions.length];
+    if (!step) return null;
+    const team = step.drafter === "first" ? this.current.firstTeam : this.current.secondTeam;
+    return { ...step, team, side: team === this.current.blueTeam ? "blue" : "red" };
   }
 
   /** Why a champion can't be used right now, or null if it can. */
@@ -77,8 +96,7 @@ export class FearlessSeries {
       const why = this.unavailableReason(champion);
       if (why) throw new DraftError(champion + " is unavailable: " + why);
     }
-    const team = step.side === "blue" ? this.current.blueTeam : this.current.redTeam;
-    const action = { ...step, team, champion };
+    const action = { ...step, champion };
     this.current.actions.push(action);
     return action;
   }
@@ -92,8 +110,8 @@ export class FearlessSeries {
     if (!this.current) throw new DraftError("no game in progress");
     if (this.nextAction()) throw new DraftError("draft is not complete");
     if (!this.teams.includes(winner)) throw new DraftError("unknown winner " + winner);
-    const { blueTeam, redTeam, actions } = this.current;
-    this.games.push({ blueTeam, redTeam, actions, winner });
+    const { blueTeam, redTeam, firstTeam, actions } = this.current;
+    this.games.push({ blueTeam, redTeam, firstTeam, actions, winner });
     this.current = null;
   }
 

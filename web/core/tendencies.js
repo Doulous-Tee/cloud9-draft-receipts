@@ -47,6 +47,14 @@ export function teamActions(game, team, type) {
   return (game.actions || []).filter((a) => a.side === s && a.type === type && a.champion).map((a) => a.champion);
 }
 
+/** True if the team made the opening pick of the game (i.e. drafted first). Null if the draft is unknown. */
+export function draftedFirst(game, team) {
+  const picks = (game.actions || []).filter((a) => a.type === "pick");
+  if (!picks.length) return null;
+  const first = picks.reduce((m, a) => (a.order < m.order ? a : m));
+  return first.side === sideOf(game, team);
+}
+
 /** First action of the given type by the team in that game (e.g. their first pick). */
 export function firstAction(game, team, type) {
   const s = sideOf(game, team);
@@ -59,7 +67,9 @@ export function firstAction(game, team, type) {
  * type: "ban" | "pick" | "firstPick". Returns rows sorted by count, each with evidence.
  */
 export function championRates(games, team, type, filters = {}) {
-  const pool = gamesOf(games, team, filters).filter((g) => type === "pick" || (g.actions && g.actions.length));
+  // "firstPick" = the opening pick of the draft, so only games where this team drafted first count.
+  const pool = gamesOf(games, team, filters).filter((g) =>
+    type === "pick" || (type === "firstPick" ? draftedFirst(g, team) === true : g.actions && g.actions.length));
   const hits = new Map();
   for (const g of pool) {
     const champs = type === "firstPick" ? [firstAction(g, team, "pick")].filter(Boolean) : teamActions(g, team, type);
@@ -144,6 +154,20 @@ export function fearlessShift(games, team, { limit = 6, filters = {} } = {}) {
   return {
     game1: { games: gamesOf(games, team, f1).length, picks: championRates(games, team, "pick", f1).slice(0, limit) },
     later: { games: gamesOf(games, team, f2).length, picks: championRates(games, team, "pick", f2).slice(0, limit) },
+  };
+}
+
+/** How often the team drafts first, overall and per side (2026 First Selection makes this a choice). */
+export function draftPosition(games, team, filters = {}) {
+  const known = gamesOf(games, team, filters).filter((g) => draftedFirst(g, team) !== null);
+  const row = (gs) => {
+    const hits = gs.filter((g) => draftedFirst(g, team));
+    return evidence(hits.length, gs.length, hits.map((g) => receipt(g, team)));
+  };
+  return {
+    overall: row(known),
+    blue: row(known.filter((g) => sideOf(g, team) === "blue")),
+    red: row(known.filter((g) => sideOf(g, team) === "red")),
   };
 }
 
