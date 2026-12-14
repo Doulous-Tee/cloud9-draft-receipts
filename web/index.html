@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipts: Fearless Draft Scout</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">✓</span> Receipts <small>Fearless Draft Scout</small></div>
+  <nav>
+    <button data-tab="scout" class="active">Scout</button>
+    <button data-tab="claims">Claim checker</button>
+    <button data-tab="draft">Fearless draft room</button>
+  </nav>
+  <div id="source" class="source"></div>
+</header>
+<main>
+  <section id="tab-scout" class="tab active">
+    <div class="toolbar">
+      <label>Opponent <select id="scout-team"></select></label>
+      <label>Side <select id="scout-side"><option value="">Both</option><option value="blue">Blue</option><option value="red">Red</option></select></label>
+      <label>Since <input type="date" id="scout-since"></label>
+      <span class="legend"><span class="badge strong">Strong</span><span class="badge suggestive">Suggestive</span><span class="badge thin">Thin</span> grades use a 90% Wilson interval: thin samples can't look certain.</span>
+    </div>
+    <div class="grid3">
+      <div class="card"><h3>Bans</h3><div id="scout-bans"></div></div>
+      <div class="card"><h3>First pick</h3><div id="scout-fp"></div></div>
+      <div class="card"><h3>Fearless shift</h3><div id="scout-shift"></div></div>
+    </div>
+    <div class="card"><h3>Player champion pools</h3><div id="scout-pools" class="pools"></div></div>
+  </section>
+
+  <section id="tab-claims" class="tab">
+    <div class="card claim-builder">
+      <h3>Check a scouting claim before you draft around it</h3>
+      <div class="sentence">
+        <select id="c-team"></select>
+        <select id="c-verb"><option value="bans">bans</option><option value="picks">picks</option><option value="firstPicks">first-picks</option></select>
+        <input id="c-champ" list="champ-list" placeholder="Champion">
+        in at least <input id="c-th" type="number" min="5" max="100" step="5" value="50">% of games
+        <select id="c-side"><option value="">on either side</option><option value="blue">on blue side</option><option value="red">on red side</option></select>
+        <select id="c-game"><option value="1">in any game</option><option value="2">from game 2+ (fearless)</option><option value="3">from game 3+</option></select>
+        <button id="c-check" class="primary">Check it</button>
+      </div>
+      <div id="c-examples" class="examples"></div>
+    </div>
+    <div id="c-result"></div>
+  </section>
+
+  <section id="tab-draft" class="tab">
+    <div class="toolbar">
+      <label>Us <select id="d-us"></select></label>
+      <label>Opponent <select id="d-opp"></select></label>
+      <label>Format <select id="d-bo"><option value="5">Bo5</option><option value="3">Bo3</option><option value="1">Bo1</option></select></label>
+      <label><input type="checkbox" id="d-reset"> Re-open all champions in the deciding game</label>
+      <button id="d-new">New series</button>
+    </div>
+    <div id="d-status" class="status"></div>
+    <div class="draft-layout">
+      <div class="card">
+        <div id="d-board" class="board"></div>
+        <div class="pick-row">
+          <input id="d-search" list="champ-list" placeholder="Type a champion, press Enter">
+          <button id="d-skip">Skip ban</button><button id="d-undo">Undo</button>
+        </div>
+        <div id="d-error" class="error"></div>
+        <div id="d-champs" class="champs"></div>
+        <div id="d-finish" class="finish"></div>
+      </div>
+      <div>
+        <div class="card"><h3>Ban targets <small>(still available)</small></h3><div id="d-bans"></div></div>
+        <div class="card"><h3>Opponent pool depletion</h3><div id="d-depletion"></div></div>
+        <div class="card"><h3>Fearless locks <small id="d-lockcount"></small></h3><div id="d-locked" class="locked"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<datalist id="champ-list"></datalist>
+<footer>Built for pro League of Legends coaching staff. Not affiliated with or endorsed by Riot Games. Champion names belong to Riot Games. Match data © GRID / Riot Games, used under the hackathon data licence and never bundled with this app.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
