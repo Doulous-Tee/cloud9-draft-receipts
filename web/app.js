@@ -2,6 +2,7 @@ import { FearlessSeries } from "./core/draft.js";
 import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn, draftPosition, bansAgainst, ourPicksTargeted } from "./core/tendencies.js";
 import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
+import { formatClaimReport } from "./core/report.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -10,6 +11,7 @@ const GRADE = { strong: "Strong", suggestive: "Suggestive", thin: "Thin" };
 let GAMES = [];
 let CHAMPS = [];
 let TEAMS = [];
+let lastClaimResult = null;
 
 async function loadData() {
   // Real GRID-derived drafts are built locally into ../derived (never committed); otherwise use the synthetic demo.
@@ -94,6 +96,8 @@ function renderSelf() {
 // ---------- Claim checker ----------
 function runClaim(claim) {
   const r = checkClaim(GAMES, claim);
+  lastClaimResult = r;
+  $("c-download").disabled = false;
   const rows = r.receipts.slice().reverse().map((x) =>
     '<tr class="' + (x.hit ? "hit" : "miss") + '"><td>' + esc(x.date) + "</td><td>" + esc(x.tournament) + "</td><td>G" + x.gameNumber + "</td><td>" + esc(x.side) + "</td><td>" + esc(x.opponent) + "</td><td>" + esc(x.seriesId) + "</td></tr>").join("");
   const label = { supported: "SUPPORTED", contradicted: "CONTRADICTED", unproven: "NOT PROVEN", "no-record": "NO RECORD" }[r.verdict];
@@ -231,8 +235,23 @@ async function main() {
   exampleClaims();
   $("c-check").addEventListener("click", () => {
     const c = claimFromForm();
-    if (!c.champion && c.verb !== "draftsFirst") { $("c-result").innerHTML = '<div class="card empty">Enter a champion.</div>'; return; }
+    if (!c.champion && c.verb !== "draftsFirst") {
+      lastClaimResult = null;
+      $("c-download").disabled = true;
+      $("c-result").innerHTML = '<div class="card empty">Enter a champion.</div>';
+      return;
+    }
     runClaim(c);
+  });
+  $("c-download").addEventListener("click", () => {
+    if (!lastClaimResult) return;
+    const blob = new Blob([formatClaimReport(lastClaimResult)], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "claim-report.md";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   });
 
   $("d-new").addEventListener("click", newSeries);

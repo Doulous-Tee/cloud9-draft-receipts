@@ -8,3 +8,6 @@ stl-hackathon-2026-grid-starter/
 derived/
 node_modules/
 __pycache__/
+
+.idea/workspace.xml
+.idea/shelf/
