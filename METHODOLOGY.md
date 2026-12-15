@@ -15,7 +15,7 @@ Pro LoL coaching staff prep drafts from scouting claims ("they always ban X", "t
 
 ## Rules modelled (sources)
 - **Fearless Draft:** "champions picked in previous games of a best-of-series become unavailable for both teams in subsequent games" (LoL Esports, *Fearless Draft Takes Over 2025*). Bans don't lock. There's no official deciding-game reset, so that switch is off by default.
-  - In the data, 6 of the roughly 1,500 Fearless games show a single repeated champion. We treat these as record anomalies, not a rule.
+  - In the data, 6 games later in a series appear to repeat a champion from an earlier game. All 6 are the same data glitch: the game lists 6 players, and the extra player has a blank champion. The blank matches the other blank in the same series, so it looks like a repeat. All 6 games were already flagged for listing 6 players and are left out of the stats. In the 1,669 unflagged games, no champion is picked twice in a Fearless series, and no game has the same champion twice.
 - **First Selection (2026):** the team that earns selection picks either side or draft order, and the opponent gets the other choice (LoL Esports, *Season Start 2026*). So the engine models side and first pick separately. The data confirms it: 2025 has 1,253 of 1,253 games with blue drafting first, while in 2026 red drafts first in 240 of 444 games.
 
 ## Statistics
@@ -29,6 +29,7 @@ Pro LoL coaching staff prep drafts from scouting claims ("they always ban X", "t
 - "First-picks X" only counts games where the team actually drafted first.
 - Ban targets rank by the lower bound, so thin samples can't outrank real habits.
 - Pool depletion = the share of a player's recorded games on champions now locked or used.
+- **Self-scout / banned against us:** for each champion, k = games where the *opponent* banned it, n = our games with a draft record. Each row also shows how often we picked and banned that champion ourselves, so "they take away our pick" can be told apart from "they ban a champion we rarely play". Example (Cloud9 Kia, 141 unflagged games, 2025 to Oct 2026): opponents banned Ziggs against Cloud9 in **40/141** games (28%, 90% CI 23-35%, Suggestive). In 2026 alone it is 34/78 (44%). Across those 141 games Cloud9 picked Ziggs 12 times and banned it 7 times.
 - The tool doesn't predict win rates. It reports what the record shows and how sure we can be.
 
 ## Example findings (official data, 2026 unless noted)

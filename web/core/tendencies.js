@@ -171,6 +171,52 @@ export function draftPosition(games, team, filters = {}) {
   };
 }
 
+/**
+ * Champions the OPPONENT banned in the team's games ("banned against us").
+ * n = the team's games with a draft record. Each row also carries:
+ *  - pickedByUs: how often the team itself picked that champion (k over the same n)
+ *  - bannedByUs: how often the team itself banned it
+ * so a coach can tell "they take away our pick" from "they ban a meta champion we'd never play".
+ */
+export function bansAgainst(games, team, filters = {}) {
+  const pool = gamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
+  const hits = new Map();
+  const picked = new Map();
+  const own = new Map();
+  for (const g of pool) {
+    const s = sideOf(g, team);
+    const opp = s === "blue" ? "red" : "blue";
+    for (const c of new Set((g.actions || []).filter((a) => a.side === opp && a.type === "ban" && a.champion).map((a) => a.champion))) {
+      if (!hits.has(c)) hits.set(c, []);
+      hits.get(c).push(receipt(g, team));
+    }
+    for (const c of new Set(teamActions(g, team, "pick"))) picked.set(c, (picked.get(c) || 0) + 1);
+    for (const c of new Set(teamActions(g, team, "ban"))) own.set(c, (own.get(c) || 0) + 1);
+  }
+  return [...hits.entries()]
+    .map(([champion, rs]) => ({
+      champion,
+      ...evidence(rs.length, pool.length, rs),
+      pickedByUs: evidence(picked.get(champion) || 0, pool.length),
+      bannedByUs: evidence(own.get(champion) || 0, pool.length),
+    }))
+    .sort((a, b) => b.k - a.k || a.champion.localeCompare(b.champion));
+}
+
+/**
+ * Self-scout: the team's most-played champions, each with how often opponents banned
+ * it against them, so the team sees which of its picks opponents plan around.
+ */
+export function ourPicksTargeted(games, team, { limit = 8, filters = {} } = {}) {
+  const against = new Map(bansAgainst(games, team, filters).map((r) => [r.champion, r]));
+  const pool = gamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
+  return championRates(games, team, "pick", filters).slice(0, limit).map((p) => {
+    const a = against.get(p.champion);
+    const bannedAgainst = a ? evidence(a.k, pool.length, a.receipts) : evidence(0, pool.length);
+    return { champion: p.champion, picked: p, bannedAgainst, denied: p.k + bannedAgainst.k };
+  });
+}
+
 export function teamsIn(games) {
   const counts = new Map();
   for (const g of games) for (const t of [g.blue.team, g.red.team]) counts.set(t, (counts.get(t) || 0) + 1);

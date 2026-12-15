@@ -52,3 +52,7 @@ tr.hit td:first-child::before { content:"✓ "; color:var(--strong); } tr.miss t
 footer { color:var(--muted); font-size:11px; padding:16px 20px 24px; text-align:center; }
 @media (max-width: 1000px) { .grid3, .pools, .draft-layout { grid-template-columns:1fr; } }
 .side h4 .fp { font-size:10px; background:var(--sky); color:#012; padding:1px 5px; border-radius:4px; margin-left:4px; }
+
+.summary { color:var(--text); background:#10243a; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:0 0 12px; }
+.sub { margin:-2px 0 4px; font-size:11px; }
+.card h3 small { text-transform:none; letter-spacing:0; font-weight:400; }

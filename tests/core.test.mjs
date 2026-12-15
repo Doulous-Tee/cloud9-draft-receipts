@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { wilson, grade, evidence } from "../web/core/evidence.js";
 import { FearlessSeries, DRAFT_ORDER, DraftError } from "../web/core/draft.js";
-import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, firstAction } from "../web/core/tendencies.js";
+import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, firstAction, bansAgainst, ourPicksTargeted } from "../web/core/tendencies.js";
 import { checkClaim } from "../web/core/claims.js";
 
 const near = (a, b, eps = 1e-3) => assert.ok(Math.abs(a - b) < eps, a + " !~ " + b);
@@ -139,4 +139,35 @@ test("claim checker separates supported, contradicted and unproven", () => {
   assert.equal(r.evidence.n, 2);
   assert.equal(r.evidence.k, 2);
   assert.match(r.summary, /2\/2/);
+});
+
+test("bans against us count only the opponent's bans", () => {
+  // OPP faced: G1 (blue) red bans Vi; G2 (red) blue bans Rell; G3 (blue) red bans Kai'Sa; G4 (red) blue bans Ezreal
+  const rows = bansAgainst(DATA, "OPP");
+  assert.equal(rows.length, 4);
+  for (const c of ["Vi", "Rell", "Kai'Sa", "Ezreal"]) {
+    const r = rows.find((x) => x.champion === c);
+    assert.equal(r.k, 1, c);
+    assert.equal(r.n, 4, c);
+  }
+  assert.ok(rows.every((r) => r.receipts.length === r.k));
+  // Rell was banned against OPP once, and OPP banned Rell itself 3 times
+  assert.equal(rows.find((x) => x.champion === "Rell").bannedByUs.k, 3);
+  // filters apply: only games since Jan 5 -> G3, G4
+  const since = bansAgainst(DATA, "OPP", { since: "2026-01-05" });
+  assert.deepEqual(since.map((r) => r.champion).sort(), ["Ezreal", "Kai'Sa"]);
+  assert.ok(since.every((r) => r.n === 2));
+  // side filter: OPP on blue in G1 and G3
+  const blue = bansAgainst(DATA, "OPP", { side: "blue" });
+  assert.deepEqual(blue.map((r) => r.champion).sort(), ["Kai'Sa", "Vi"]);
+  assert.deepEqual(bansAgainst(DATA, "NOPE"), []);
+});
+
+test("our picks show how often opponents banned them", () => {
+  const rows = ourPicksTargeted(DATA, "OPP");
+  const azir = rows.find((r) => r.champion === "Azir");
+  assert.equal(azir.picked.k, 3);
+  assert.equal(azir.picked.n, 4);
+  assert.equal(azir.bannedAgainst.k, 0);
+  assert.ok(rows.every((r) => r.bannedAgainst.n === 4));
 });

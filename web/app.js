@@ -1,5 +1,5 @@
 import { FearlessSeries } from "./core/draft.js";
-import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn, draftPosition } from "./core/tendencies.js";
+import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn, draftPosition, bansAgainst, ourPicksTargeted } from "./core/tendencies.js";
 import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
 
@@ -64,6 +64,30 @@ function renderScout() {
       '<p class="nums">Since 2026, side and first pick are chosen separately ("First Selection"). In 2025 blue always picked first.</p>'
     : '<div class="empty">No draft-order record.</div>';
   $("scout-pools").innerHTML = playerPools(GAMES, team, filters).filter((p) => p.games >= 2).slice(0, 10).map((p) =>
+    '<div class="pool"><h4>' + esc(p.name) + " <small>" + esc(p.role || "") + " · " + p.games + " games</small></h4>" + list(p.champions, undefined, 5) + "</div>").join("");
+}
+
+// ---------- Self-scout ----------
+function renderSelf() {
+  const team = $("self-team").value;
+  const filters = { side: $("self-side").value || null, since: $("self-since").value || null };
+  const against = bansAgainst(GAMES, team, filters);
+  $("self-against").innerHTML = against.length ? against.slice(0, 8).map((r) =>
+    '<div class="split">' + evRow(r.champion, r) + '<div class="nums sub">We picked it ' + r.pickedByUs.k + "/" + r.pickedByUs.n + " · we banned it " + r.bannedByUs.k + "/" + r.bannedByUs.n + "</div></div>").join("")
+    : '<div class="empty">No record.</div>';
+  const top = against[0];
+  $("self-summary").textContent = top
+    ? "Opponents banned " + top.champion + " against " + team + " in " + top.k + " of " + top.n + " games (" + pct(top.rate) + ", 90% CI " +
+      Math.round(top.low * 100) + "-" + Math.round(top.high * 100) + "%, " + GRADE[top.grade] + "). Across all " + top.n + " games, " + team + " picked it " + top.pickedByUs.k + " times and banned it " + top.bannedByUs.k + " times."
+    : "";
+  $("self-picks").innerHTML = ourPicksTargeted(GAMES, team, { limit: 8, filters }).map((r) =>
+    '<div class="split">' + evRow(r.champion, r.picked) + '<div class="nums sub">Opponents banned it against us ' + r.bannedAgainst.k + "/" + r.bannedAgainst.n + "</div></div>").join("") || '<div class="empty">No record.</div>';
+  $("self-bans").innerHTML = list(championRates(GAMES, team, "ban", filters), undefined, 8);
+  const dp = draftPosition(GAMES, team, filters);
+  $("self-dp").innerHTML = dp.overall.n
+    ? evRow("We take first pick (all)", dp.overall) + evRow("…when on blue side", dp.blue) + evRow("…when on red side", dp.red)
+    : '<div class="empty">No draft-order record.</div>';
+  $("self-pools").innerHTML = playerPools(GAMES, team, filters).filter((p) => p.games >= 2).slice(0, 10).map((p) =>
     '<div class="pool"><h4>' + esc(p.name) + " <small>" + esc(p.role || "") + " · " + p.games + " games</small></h4>" + list(p.champions, undefined, 5) + "</div>").join("");
 }
 
@@ -188,6 +212,9 @@ async function main() {
 
   const c9 = TEAMS.find((t) => /cloud9/i.test(t.team));
   fillSelect($("scout-team"), TEAMS);
+  fillSelect($("self-team"), TEAMS, c9 ? c9.team : TEAMS[0].team);
+  ["self-team", "self-side", "self-since"].forEach((id) => $(id).addEventListener("change", renderSelf));
+  renderSelf();
   fillSelect($("c-team"), TEAMS);
   fillSelect($("d-us"), TEAMS, c9 ? c9.team : TEAMS[0].team);
   fillSelect($("d-opp"), TEAMS, TEAMS.find((t) => t.team !== $("d-us").value).team);

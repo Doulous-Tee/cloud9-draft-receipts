@@ -11,6 +11,7 @@ Scouting reports are full of claims like "they always ban Taliyah" or "their mid
 | Tab | What it does |
 |---|---|
 | **Scout** | Opponent bans, first picks, player champion pools and the **Fearless shift** (Game 1 compared with Game 2+). Every row shows k/n, a 90% Wilson confidence band and a grade: **Strong**, **Suggestive** or **Thin**. Hover a row to see the games behind it. Filter by side and date. |
+| **Self-scout** | Our own tendencies as opponents see them: champions opponents **ban against us** (with how often we picked or banned each ourselves), our most-played picks and how often opponents ban them, our bans, our draft-order choices and our player pools. |
 | **Claim checker** | Build a claim as a sentence (*team · bans/picks/first-picks · champion · at least X% · side · from game N*). The verdict is **Supported** (even the cautious estimate clears X), **Contradicted** (even the generous estimate falls short), **Not proven** or **No record**, followed by the full receipts table of every qualifying game. |
 | **Fearless draft room** | A pro draft-order simulator (10 bans and 10 picks per game, with side and first pick set separately per the 2026 First Selection rule) for Bo1/Bo3/Bo5. Every champion picked earlier in the series is locked for both teams. Bans don't lock. An optional switch re-opens all champions in the deciding game. As the draft moves, the side panels update the opponent's **ban targets** (their most relied-on champions still available, ranked by the cautious estimate) and **pool depletion** (how much of each player's history is now locked out, and what comfort picks they have left). |
 
@@ -54,7 +55,7 @@ The app prefers `derived/drafts.json` when it exists, and the header shows which
 ```
 web/core/draft.js        Fearless series + pro draft order rules engine
 web/core/evidence.js     Wilson intervals, grades, evidence bundles
-web/core/tendencies.js   bans / picks / first picks / pools / depletion / ban targets / fearless shift
+web/core/tendencies.js   bans / picks / first picks / pools / depletion / ban targets / fearless shift / bans against us
 web/core/claims.js       claim checker and verdicts
 web/app.js, index.html   UI (vanilla ES modules, no build step)
 scripts/make-demo.mjs    deterministic synthetic demo data
