@@ -17,7 +17,7 @@ Coaching staff and analysts preparing a draft against a specific opponent: what 
 | **Scout** | Pick **Our team** and an **Opponent**. The **Prep plan** gives: a ban plan (the opponent's most-picked champions, ranked by the cautious Wilson estimate), **Protect our picks** (our picks that opponents ban against us, with how often this opponent did), opponent pool pressure, a draft-position note and Fearless notes for Games 3–5. Below it are headline tiles, the opponent's bans, first picks, draft-order choices, the Fearless shift (Games 1–5 separately) and player champion pools. |
 | **Self-scout** | Our own tendencies as opponents see them: champions opponents **ban against us** (with how often we picked or banned each ourselves), our picks and how often opponents ban them, our bans, our draft-order choices and our player pools. |
 | **Claim checker** | Build a claim as a sentence (*team · bans/picks/first-picks/takes first pick · champion · at least X% · side · game*). The verdict is **Supported**, **Contradicted**, **Not proven** or **No record**, followed by the receipts table of every qualifying game. **Download Markdown report** saves the verdict, the evidence and the current Scout prep plan as `claim-report.md`. |
-| **Fearless draft room** | A pro draft-order simulator (20 actions per game, with side and first pick set separately under the 2026 First Selection rule) for Bo1, Bo3 and Bo5, shown on a blue/red draft board with a searchable champion picker. Champions picked earlier in the series are locked for both teams; bans don't lock. Side panels show the opponent's ban targets and how much of each player's champion history is locked out. |
+| **Fearless draft room** | A pro draft-order simulator (20 actions per game, with side and first pick set separately under the 2026 First Selection rule) for Bo1, Bo3 and Bo5, shown on a blue/red draft board with a searchable champion picker. Champions picked earlier in the series are locked for both teams; bans don't lock. A **Next up** panel updates after every ban, pick and undo: whose turn it is, what the opponent did at the same point in past drafts from the same draft position (k/n with receipts), and our evidence-backed options, with banned, picked and Fearless-locked champions removed. Side panels show the opponent's ban targets and how much of each player's champion history is locked out. |
 
 Scout and Self-scout can filter by side, date and patch. By default they use games with the team's current lineup; **Include past players** uses the full history. See [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) for the rules and thresholds.
 
@@ -52,7 +52,7 @@ The app uses `../derived/drafts.json` when it exists. It skips the 28 games the 
 
 ## Tests
 
-`npm test` runs 43 tests, all passing as of commit `f985c20`. The Python pipeline tests are separate (4 tests).
+`npm test` runs 48 tests, all passing as of commit `04baad9`. The Python pipeline tests are separate (4 tests).
 
 ## Real findings
 
@@ -85,6 +85,7 @@ web/core/evidence.js     Wilson intervals, grades, evidence bundles
 web/core/tendencies.js   bans / picks / first picks / pools / depletion / ban targets / Fearless shift / bans against us / current roster
 web/core/claims.js       claim checker and verdicts
 web/core/recommend.js    Scout prep plan
+web/core/live.js         Next up suggestions in the draft room
 web/core/report.js       Markdown report export
 web/app.js, ui.js        UI (vanilla ES modules, no build step)
 pipeline/build_drafts.py GRID pipeline with checks and role inference

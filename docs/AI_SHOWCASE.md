@@ -8,7 +8,7 @@ This file describes how Draft Receipts was built and which tools did what. Every
   - `b70971e` (Dec 14, 2026): the MVP, with the Fearless draft engine, evidence statistics, claim checker, web UI and synthetic demo data.
   - `45dd0e5` (Dec 14): the GRID data pipeline with checks and role inference, the 2026 First Selection draft model, `draftsFirst` claims, and the first drafts of `METHODOLOGY.md` and this file.
   - `92dc3b3` (Dec 15): the Self-scout tab (champions opponents ban against us) and the explanation of the Fearless repeat glitches.
-- **Junie in WebStorm** built the seven feature commits after that (sessions 1–7, listed below). Grok Bot wrote the prompts for those sessions, reviewed the results, ran the tests and checked the screens on real data, and made the commits.
+- **Junie in WebStorm** built the eight feature commits after that (sessions 1–8, listed below). Grok Bot wrote the prompts for those sessions, reviewed the results, ran the tests and checked the screens on real data, and made the commits.
 
 ## JetBrains tools used
 
@@ -30,6 +30,8 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 | 5 | `6beb94e` | Visual polish and Draft Receipts branding | 37 passed |
 | 6 | `3b530eb` | Prep plan cleanup (introduced a regression) | 40 passed |
 | 7 | `f985c20` | Regression fix with regression tests | 43 passed |
+| 8 | `f55f93c` | Live draft help: Next up panel in the Fearless draft room | 47 passed |
+| Review fix (Grok Bot) | `04baad9` | Session 8 counts limited to the same draft position; deny-pick labels | 48 passed |
 
 ### Session 1: claim checker Markdown report (`038f181`, Dec 15, 2026)
 
@@ -78,8 +80,15 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 - **Built:** the protect plan now uses our team's filtered games with draft records and shows that count in its heading. The Fearless lines use each game number's own count. Regression tests were added in `tests/recommend.test.mjs`, including "protection uses our filtered roster and draft records even without head-to-head games" and "Fearless chips and exported evidence use each game-number sample". After the fix, Cloud9 Kia vs FlyQuest shows Cassiopeia 14/32 in Protect our picks, and the Game 3 line reads 3/11.
 - **Screenshot:** ![Junie session 7: regression fix](junie/junie-session-7.png)
 
+### Session 8: live draft help (`f55f93c`), and a review fix (`04baad9`)
+
+- **Built by Junie:** `web/core/live.js` with `liveSuggestions()`, and a **Next up** panel in the Fearless draft room. After every ban, pick or undo it shows whose turn is next, what the opponent did in the same draft phase in past games (k/n, grade, receipts), and our options from the prep plan, leaving out champions that are banned, picked or Fearless-locked. Junie also changed `tests/recommend.test.mjs` to find the `esc` and `GRADE` lines by name instead of by line number (the same two lines; no assertion changed). 47 tests passed.
+- **Review:** a separate script recounted the opponent's k/n for nine draft states on the real data (Cloud9 Kia vs Team Liquid Alienware and vs FlyQuest, Game 1 opening bans, mid-draft picks, closing bans, Game 3 of a Fearless series, and a single-patch filter). Every count matched, no unavailable champion appeared, and the "Too few games" flag appeared exactly when n < 5. The review also found that the counts mixed games where the opponent drafted first with games where it drafted second. That matters: Team Liquid Alienware banned Varus in its opening bans in 14 of 22 games as the second drafter but 5 of 33 as the first drafter.
+- **Fixed by Grok Bot (`04baad9`):** the panel now counts only games where the opponent held the same draft position as in the current draft, and says so in its heading. Our pick options that come from the opponent's champion pools are labelled "Deny pick vs (player)". A regression test was added (48 tests).
+- **Screenshot:** ![Junie session 8: live draft help](junie/junie-session-8.png)
+
 ## What this shows, and what it doesn't
 
-- Junie sessions added features and tests, and the suite grew from 12 to 43 passing tests.
+- Junie sessions added features and tests, and the suite grew from 12 to 47 passing tests (48 after the session 8 review fix).
 - Junie output was not accepted on test results alone. Session 6 shows why: its tests passed while the screen showed a wrong, empty section. Checking the real screen, then asking for a fix with regression tests, is what caught and closed it.
 - The screenshots show each session's summary and changed-file list. They don't show the full prompts or every edit, so the per-session descriptions above are based on the commit diffs.
