@@ -8,7 +8,7 @@ This file describes how Draft Receipts was built and which tools did what. Every
   - `b70971e` (Dec 14, 2026): the MVP, with the Fearless draft engine, evidence statistics, claim checker, web UI and synthetic demo data.
   - `45dd0e5` (Dec 14): the GRID data pipeline with checks and role inference, the 2026 First Selection draft model, `draftsFirst` claims, and the first drafts of `METHODOLOGY.md` and this file.
   - `92dc3b3` (Dec 15): the Self-scout tab (champions opponents ban against us) and the explanation of the Fearless repeat glitches.
-- **Junie in WebStorm** built the eight feature commits after that (sessions 1–8, listed below). Grok Bot wrote the prompts for those sessions, reviewed the results, ran the tests and checked the screens on real data, and made the commits.
+- **Junie in WebStorm** built the nine feature commits after that (sessions 1–9, listed below). Grok Bot wrote the prompts for those sessions, reviewed the results, ran the tests and checked the screens on real data, and made the commits.
 
 ## JetBrains tools used
 
@@ -33,6 +33,8 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 | 8 | `f55f93c` | Live draft help: Next up panel in the Fearless draft room | 47 passed |
 | Review fix (Grok Bot) | `04baad9` | Session 8 counts limited to the same draft position; deny-pick labels | 48 passed |
 | Review fix (Grok Bot) | `e33d545` | Pages build was missing `core/live.js`; import-resolution test | 49 passed |
+| 9 | `beecaaf` | Visual identity: receipt paper and ink-stamp verdicts, no generic blue | 49 passed |
+| Review fix (Grok Bot) | `97fb636` | Session 9 contrast, side label and truncated champion names | 49 passed |
 
 ### Session 1: claim checker Markdown report (`038f181`, Dec 15, 2026)
 
@@ -88,6 +90,14 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 - **Fixed by Grok Bot (`04baad9`):** the panel now counts only games where the opponent held the same draft position as in the current draft, and says so in its heading. Our pick options that come from the opponent's champion pools are labelled "Deny pick vs (player)". A regression test was added (48 tests).
 - **Fixed by Grok Bot (`e33d545`):** after redeploying, the public demo returned 404 for `core/live.js`, because the Pages build copies a fixed file list that session 8 did not update, so the demo page could not load. The file was added to the build, and a new test checks that every import in the built site points at a built file (49 tests).
 - **Screenshot:** ![Junie session 8: live draft help](junie/junie-session-8.png)
+
+### Session 9: receipt-paper visual identity (`beecaaf`), and review fixes (`97fb636`)
+
+- **Why:** Cliff said the earlier design used too many generic shades of blue and asked for something that stands out and fits the product. Draft Receipts is about receipts, so Junie restyled the app as receipt paper: a warm charcoal background, off-white paper cards with torn top and bottom edges, a monospace face for numbers, ink-stamp verdicts and grades in green, red, amber and grey, and an orange accent for the active tab and focus outline.
+- **Built by Junie:** changes to `web/style.css` and one line of `web/ui.js` (the draft board side headings). 49 tests passed.
+- **Review:** screenshots of all four tabs on the real data at 1920x1080, plus a computed-style check for blue colours and for text contrast. The stamps on paper are readable (5:1 or better), and the torn edges render as an even zigzag.
+- **Fixed by Grok Bot (`97fb636`):** the legend stamps on the dark Scout toolbar had 2.5–2.8:1 contrast and now sit on paper; the BLUE side label was blue-grey and is now ink with a dashed underline; unavailable champions in the picker and names in the draft board slots were cut short ("Caitl...", "Cassi...") and now show in full. `.gitignore` now excludes `pages-session9-*/` folders; none was found on the box.
+- **Screenshot:** ![Junie session 9: visual identity](junie/junie-session-9.png)
 
 ## What this shows, and what it doesn't
 
