@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Receipts: Fearless Draft Scout</title>
+<title>Draft Receipts — Scouting claims, checked against real games</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo">✓</span> Receipts <small>Fearless Draft Scout</small></div>
+  <div class="brand"><span class="logo" aria-hidden="true">DR</span><div><strong>Draft Receipts</strong><small>Scouting claims, checked against real games</small></div></div>
   <nav>
     <button data-tab="scout" class="active">Scout</button>
     <button data-tab="self">Self-scout</button>
@@ -29,6 +29,7 @@
       <span class="legend"><span class="badge strong">Strong</span><span class="badge suggestive">Suggestive</span><span class="badge thin">Thin</span> grades use a 90% Wilson interval: thin samples can't look certain.</span>
     </div>
     <div id="scout-plan"></div>
+    <div id="scout-insights" class="grid3 insight-grid" aria-label="Key scouting insights"></div>
     <div class="grid3">
       <div class="card"><h3>Bans</h3><div id="scout-bans"></div></div>
       <div class="card"><h3>First pick</h3><div id="scout-fp"></div></div>
@@ -89,11 +90,13 @@
       <div class="card">
         <div id="d-board" class="board"></div>
         <div class="pick-row">
-          <input id="d-search" list="champ-list" placeholder="Type a champion, press Enter">
+          <label class="sr-only" for="d-search">Search champions</label>
+          <input id="d-search" type="search" aria-controls="d-champs" aria-describedby="d-picker-count" autocomplete="off" placeholder="Search champions…">
           <button id="d-skip">Skip ban</button><button id="d-undo">Undo</button>
         </div>
         <div id="d-error" class="error"></div>
-        <div id="d-champs" class="champs"></div>
+        <div id="d-picker-count" class="picker-count" role="status" aria-live="polite"></div>
+        <div id="d-champs" class="champs" role="group" aria-label="Champion results"></div>
         <div id="d-finish" class="finish"></div>
       </div>
       <div>

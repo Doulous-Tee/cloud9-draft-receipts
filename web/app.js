@@ -5,6 +5,7 @@ import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
 import { formatClaimReport } from "./core/report.js";
 import { recommendations } from "./core/recommend.js";
+import { championChip, filterChampions, renderChampionPicker, renderDraftBoard, renderReceiptTable, renderScoutInsights } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -35,16 +36,19 @@ function receiptsTitle(ev) {
   return ev.receipts.slice(-8).map((r) => r.date + " G" + r.gameNumber + " vs " + r.opponent).join("\n");
 }
 
-function evRow(label, ev) {
-  return '<div class="row" title="' + esc(receiptsTitle(ev)) + '"><span class="name">' + esc(label) + "</span>" +
+function evRow(label, ev, champion = null, htmlLabel = false) {
+  const name = champion ? championChip(champion) : htmlLabel ? label : esc(label);
+  return '<div class="row" title="' + esc(receiptsTitle(ev)) + '"><span class="name">' + name + "</span>" +
     '<span class="bar"><span class="ci" style="left:' + (ev.low * 100) + "%;width:" + ((ev.high - ev.low) * 100) + '%"></span>' +
     '<span class="pt" style="left:calc(' + (ev.rate * 100) + '% - 1px)"></span></span>' +
     '<span class="nums">' + ev.k + "/" + ev.n + " · " + pct(ev.rate) + badge(ev.grade) + "</span></div>";
 }
 
-function list(rows, label = (r) => r.champion, limit = 6) {
+function list(rows, label, limit = 6, htmlLabel = false) {
   if (!rows.length) return '<div class="empty">No record.</div>';
-  return rows.slice(0, limit).map((r) => evRow(label(r), r)).join("");
+  return rows.slice(0, limit).map((r) => label
+    ? evRow(label(r), r, null, htmlLabel)
+    : evRow(r.champion, r, r.champion)).join("");
 }
 
 function fillSelect(sel, items, value) {
@@ -60,7 +64,7 @@ function fillPatchSelect(id) {
 
 function fearlessRows(rows) {
   if (!rows.length) return '<div class="empty">n too small</div>';
-  return rows.slice(0, 4).map((r) => '<div class="row"><span class="name">' + esc(r.champion) + '</span><span class="nums">' +
+  return rows.slice(0, 4).map((r) => '<div class="row"><span class="name">' + championChip(r.champion) + '</span><span class="nums">' +
     r.k + "/" + r.n + " · " + (r.n < 5 ? "n too small" : pct(r.rate)) + "</span></div>").join("");
 }
 
@@ -131,6 +135,7 @@ function renderScout() {
   const filters = scoutFilters();
   const plan = recommendations(GAMES, ourTeam, team, filters);
   $("scout-plan").innerHTML = renderRecommendationPlan(plan, ourTeam, team);
+  $("scout-insights").innerHTML = renderScoutInsights(plan);
   $("scout-bans").innerHTML = list(championRates(GAMES, team, "ban", filters));
   $("scout-fp").innerHTML = list(championRates(GAMES, team, "firstPick", filters));
   const sh = fearlessShift(GAMES, team, { limit: 4, filters });
@@ -155,7 +160,7 @@ function renderSelf() {
   };
   const against = bansAgainst(GAMES, team, filters);
   $("self-against").innerHTML = against.length ? against.slice(0, 8).map((r) =>
-    '<div class="split">' + evRow(r.champion, r) + '<div class="nums sub">We picked it ' + r.pickedByUs.k + "/" + r.pickedByUs.n + " · we banned it " + r.bannedByUs.k + "/" + r.bannedByUs.n + "</div></div>").join("")
+    '<div class="split">' + evRow(r.champion, r, r.champion) + '<div class="nums sub">We picked it ' + r.pickedByUs.k + "/" + r.pickedByUs.n + " · we banned it " + r.bannedByUs.k + "/" + r.bannedByUs.n + "</div></div>").join("")
     : '<div class="empty">No record.</div>';
   const top = against[0];
   $("self-summary").textContent = top
@@ -163,7 +168,7 @@ function renderSelf() {
       Math.round(top.low * 100) + "-" + Math.round(top.high * 100) + "%, " + GRADE[top.grade] + "). Across all " + top.n + " games, " + team + " picked it " + top.pickedByUs.k + " times and banned it " + top.bannedByUs.k + " times."
     : "";
   $("self-picks").innerHTML = ourPicksTargeted(GAMES, team, { limit: 8, filters }).map((r) =>
-    '<div class="split">' + evRow(r.champion, r.picked) + '<div class="nums sub">Opponents banned it against us ' + r.bannedAgainst.k + "/" + r.bannedAgainst.n + "</div></div>").join("") || '<div class="empty">No record.</div>';
+    '<div class="split">' + evRow(r.champion, r.picked, r.champion) + '<div class="nums sub">Opponents banned it against us ' + r.bannedAgainst.k + "/" + r.bannedAgainst.n + "</div></div>").join("") || '<div class="empty">No record.</div>';
   $("self-bans").innerHTML = list(championRates(GAMES, team, "ban", filters), undefined, 8);
   const dp = draftPosition(GAMES, team, filters);
   $("self-dp").innerHTML = dp.overall.n
@@ -174,18 +179,28 @@ function renderSelf() {
 }
 
 // ---------- Claim checker ----------
+let receiptsExpanded = false;
+
+function renderClaimResult(claim, result) {
+  const label = { supported: "Supported", contradicted: "Contradicted", unproven: "Not proven", "no-record": "No record" }[result.verdict];
+  const interval = Math.round(result.evidence.low * 100) + "–" + Math.round(result.evidence.high * 100) + "%";
+  $("c-result").innerHTML = '<div class="card claim-result"><div class="verdict-banner ' + result.verdict + '"><strong>' + label +
+    '</strong><span>' + result.evidence.k + "/" + result.evidence.n + ' · 90% Wilson interval ' + interval + '</span></div><p>' + esc(claimText(claim)) + "</p>" +
+    (result.evidence.n ? evRow("Observed", result.evidence) + "<p class='nums'>" + esc(describe(result.evidence)) + ". The claim needs " + pct(claim.threshold) +
+      ". Supported means even the cautious end of the interval clears it; contradicted means even the generous end falls short.</p>" : "") +
+    "</div>" + renderReceiptTable(result.receipts.slice().reverse(), receiptsExpanded);
+  $("c-result").querySelector("[data-receipts-toggle]")?.addEventListener("click", () => {
+    receiptsExpanded = !receiptsExpanded;
+    renderClaimResult(claim, result);
+  });
+}
+
 function runClaim(claim) {
   const r = checkClaim(GAMES, claim);
   lastClaimResult = r;
+  receiptsExpanded = false;
   $("c-download").disabled = false;
-  const rows = r.receipts.slice().reverse().map((x) =>
-    '<tr class="' + (x.hit ? "hit" : "miss") + '"><td>' + esc(x.date) + "</td><td>" + esc(x.tournament) + "</td><td>G" + x.gameNumber + "</td><td>" + esc(x.side) + "</td><td>" + esc(x.opponent) + "</td><td>" + esc(x.seriesId) + "</td></tr>").join("");
-  const label = { supported: "SUPPORTED", contradicted: "CONTRADICTED", unproven: "NOT PROVEN", "no-record": "NO RECORD" }[r.verdict];
-  $("c-result").innerHTML = '<div class="card"><div class="verdict ' + r.verdict + '">' + label + "</div>" +
-    "<p>" + esc(claimText(claim)) + "</p>" +
-    (r.evidence.n ? evRow("Observed", r.evidence) + "<p class='nums'>" + esc(describe(r.evidence)) + ". The claim needs " + pct(claim.threshold) +
-      ". Supported means even the cautious end of the interval clears it; contradicted means even the generous end falls short.</p>" : "") +
-    "</div>" + (rows ? '<div class="card"><h3>Receipts: every qualifying game</h3><table><tr><th>Date</th><th>Event</th><th>Game</th><th>Side</th><th>Opponent</th><th>Series</th></tr>' + rows + "</table></div>" : "");
+  renderClaimResult(claim, r);
 }
 
 function claimFromForm() {
@@ -227,8 +242,32 @@ function newSeries() {
 }
 
 function act(champ) {
-  try { series.act(champ); $("d-error").textContent = ""; } catch (e) { $("d-error").textContent = e.message; }
+  try {
+    series.act(champ);
+    $("d-error").textContent = "";
+    if (champ) $("d-search").value = "";
+  } catch (e) { $("d-error").textContent = e.message; }
   renderDraft();
+}
+
+function updateChampionPicker() {
+  const query = $("d-search").value;
+  const cur = series?.current;
+  const next = series?.nextAction();
+  const unavailable = new Map();
+  if (!cur || !next) {
+    CHAMPS.forEach((champion) => unavailable.set(champion, "No draft action available"));
+  } else {
+    cur.locked.forEach((champion) => unavailable.set(champion, "Fearless-locked from an earlier game"));
+    cur.actions.forEach((action) => {
+      if (action.champion) unavailable.set(action.champion, action.type === "ban" ? "Banned this game" : "Picked this game");
+    });
+  }
+  const matches = filterChampions(CHAMPS, query);
+  const disabledCount = matches.filter((champion) => unavailable.has(champion)).length;
+  $("d-picker-count").textContent = "Showing " + matches.length + " of " + CHAMPS.length + " champions · " + disabledCount + " unavailable";
+  $("d-champs").innerHTML = renderChampionPicker(CHAMPS, query, unavailable);
+  $("d-champs").querySelectorAll("button:not(:disabled)").forEach((button) => button.addEventListener("click", () => act(button.dataset.c)));
 }
 
 function renderDraft() {
@@ -240,39 +279,28 @@ function renderDraft() {
     : "<b>Game " + series.gameNumber + "</b> of Bo" + series.bestOf + " · " + esc(us) + " " + series.wins(us) + " – " + series.wins(opp) + " " + esc(opp) +
       (next ? " · Next: <b>" + esc(next.team) + " " + next.type + "</b> (" + next.side + " side, " + (next.drafter === "first" ? "first" : "second") + " drafter)" : " · Draft complete");
 
-  const board = ["blue", "red"].map((side) => {
-    const team = cur ? (side === "blue" ? cur.blueTeam : cur.redTeam) : "";
-    const slots = (type) => {
-      const acts = cur ? cur.actions.filter((a) => a.side === side && a.type === type) : [];
-      return '<div class="slots">' + Array.from({ length: 5 }, (_, i) => {
-        const a = acts[i];
-        const isNext = !a && next && next.side === side && next.type === type && i === acts.length;
-        return '<div class="slot ' + type + (a ? " filled" : "") + (isNext ? " next" : "") + '">' + (a ? esc(a.champion ?? "(none)") : type) + "</div>";
-      }).join("") + "</div>";
-    };
-    const firstTag = cur && cur.firstTeam === team ? ' <small class="fp">FIRST PICK</small>' : "";
-    return '<div class="side ' + side + '"><h4>' + side.toUpperCase() + " · " + esc(team) + firstTag + "</h4>" + slots("ban") + slots("pick") + "</div>";
-  }).join("");
-  $("d-board").innerHTML = board;
+  $("d-board").innerHTML = renderDraftBoard({
+    blueTeam: cur?.blueTeam || series.teams[0],
+    redTeam: cur?.redTeam || series.teams[1],
+    firstTeam: cur?.firstTeam || series.teams[0],
+    actions: cur?.actions || [],
+    nextAction: next,
+  });
 
   const locked = cur ? [...cur.locked] : [...series.lockedChampions()];
   const used = cur ? cur.actions.map((a) => a.champion).filter(Boolean) : [];
   $("d-lockcount").textContent = "(" + locked.length + ")";
-  $("d-locked").innerHTML = locked.length ? locked.sort().map((c) => "<span>" + esc(c) + "</span>").join("") : '<div class="empty">None yet. Locks start in game 2.</div>';
+  $("d-locked").innerHTML = locked.length ? locked.sort().map((c) => championChip(c)).join("") : '<div class="empty">None yet. Locks start in game 2.</div>';
 
-  $("d-champs").innerHTML = CHAMPS.map((c) => {
-    const why = cur ? series.unavailableReason(c) : "series over";
-    return '<button class="champ" data-c="' + esc(c) + '"' + (why || !next ? " disabled" : "") + ' title="' + esc(why || "") + '">' + esc(c) + "</button>";
-  }).join("");
-  $("d-champs").querySelectorAll("button:not(:disabled)").forEach((b) => b.addEventListener("click", () => act(b.dataset.c)));
+  updateChampionPicker();
 
   const unavailable = [...locked, ...used];
-  $("d-bans").innerHTML = list(banTargets(GAMES, opp, unavailable, { limit: 6 }), (r) => r.champion + " · " + r.player, 6);
+  $("d-bans").innerHTML = list(banTargets(GAMES, opp, unavailable, { limit: 6 }), (r) => championChip(r.champion) + " · " + esc(r.player), 6, true);
   $("d-depletion").innerHTML = poolDepletion(GAMES, opp, unavailable).map((p) =>
     '<div class="dep"><b>' + esc(p.name) + "</b> <small>" + esc(p.role || "") + " · " + p.games + " games</small>" +
     '<div class="meter"><div style="width:' + (p.depletion.rate * 100) + '%"></div></div>' +
     '<div class="left">' + pct(p.depletion.rate) + " of their games were on champions now unavailable. Left: " +
-    (p.remaining.length ? p.remaining.map((c) => esc(c.champion) + " " + c.k + "/" + c.n).join(", ") : "nothing proven, so expect a pocket pick") + "</div></div>").join("");
+    (p.remaining.length ? p.remaining.map((c) => championChip(c.champion) + " " + c.k + "/" + c.n).join(", ") : "nothing proven, so expect a pocket pick") + "</div></div>").join("");
 
   $("d-finish").innerHTML = cur && !next
     ? "Who won game " + series.gameNumber + "? " + series.teams.map((t) => '<button data-w="' + esc(t) + '">' + esc(t) + "</button>").join("")
@@ -345,11 +373,15 @@ async function main() {
   });
 
   $("d-new").addEventListener("click", newSeries);
+  $("d-search").addEventListener("input", updateChampionPicker);
   $("d-search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const v = e.target.value.trim();
-    const match = CHAMPS.find((c) => c.toLowerCase() === v.toLowerCase());
-    if (match) { act(match); e.target.value = ""; } else $("d-error").textContent = "Unknown champion: " + v;
+    const exact = CHAMPS.find((c) => c.toLocaleLowerCase() === v.toLocaleLowerCase());
+    const availableMatches = filterChampions(CHAMPS, v).filter((champion) => !series.unavailableReason(champion));
+    if (exact) act(exact);
+    else if (availableMatches.length === 1) act(availableMatches[0]);
+    else $("d-error").textContent = availableMatches.length ? "Search matches multiple champions; refine the name." : "No available champion matches: " + v;
   });
   $("d-skip").addEventListener("click", () => act(null));
   $("d-undo").addEventListener("click", () => { try { series.undo(); } catch (e) { $("d-error").textContent = e.message; } renderDraft(); });
