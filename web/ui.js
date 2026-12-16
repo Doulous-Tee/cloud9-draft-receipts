@@ -61,6 +61,38 @@ export function renderDraftBoard({ blueTeam, redTeam, firstTeam, actions = [], n
   }).join("");
 }
 
+function renderLiveRows(rows, emptyText) {
+  if (!rows.length) return '<div class="empty">' + esc(emptyText) + "</div>";
+  return rows.map((row) => {
+    const receipts = (row.receipts ?? []).map((receipt) =>
+      [receipt.date, "G" + receipt.gameNumber, "vs " + receipt.opponent].filter(Boolean).join(" ")).join("\n");
+    const reason = row.reason || row.description;
+    return '<div class="live-entry" title="' + esc(receipts) + '"><div class="live-row">' + championChip(row.champion) +
+      '<span class="nums">' + row.k + "/" + row.n + " · " + '<span class="badge ' + esc(row.grade) + '">' + esc(row.grade) + "</span></span>" +
+      (row.tooFewGames ? '<span class="verdict unproven live-sample-warning">Too few games</span>' : "") + "</div>" +
+      (reason ? '<div class="live-reason">' + esc(reason) + "</div>" : "") + "</div>";
+  }).join("");
+}
+
+export function renderLiveSuggestions(suggestions) {
+  const next = suggestions.next
+    ? "Next up · " + suggestions.next.team + " · " + suggestions.next.action
+    : "Next up · No action available";
+  const opponentTurn = suggestions.opponentNext;
+  const ourTurn = suggestions.ourNext;
+  const opponentHeading = opponentTurn
+    ? "Opponent likely · next " + opponentTurn.action + " in " + opponentTurn.phase
+    : "Opponent likely";
+  const optionsHeading = ourTurn
+    ? "Our options · next " + ourTurn.action + " in " + ourTurn.phase
+    : "Our options";
+  return '<section class="card live-suggestions" aria-live="polite"><h3>' + esc(next) + "</h3>" +
+    '<div class="live-suggestion-group"><h4>' + esc(opponentHeading) + "</h4>" +
+    renderLiveRows(suggestions.opponentLikely, "No recorded actions in this phase.") + "</div>" +
+    '<div class="live-suggestion-group"><h4>' + esc(optionsHeading) + "</h4>" +
+    renderLiveRows(suggestions.ourOptions, "No available recommendations for this action.") + "</div></section>";
+}
+
 export function filterChampions(champions, query = "") {
   const term = String(query).trim().toLocaleLowerCase();
   return champions.filter((champion) => champion.toLocaleLowerCase().includes(term));

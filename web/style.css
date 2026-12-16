@@ -203,6 +203,15 @@ footer { padding: var(--space-5) clamp(16px, 3vw, 36px) var(--space-6); color: v
 .insight-value .champion-chip { font-size: 14px; }
 .insight-count { margin-top: var(--space-2); color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.live-suggestions { border-color: #426280; background: linear-gradient(135deg, #182940, #131e30 70%); }
+.live-suggestions > h3 { margin-top: 0; color: var(--sky); }
+.live-suggestion-group { margin-top: var(--space-3); }
+.live-suggestion-group h4 { margin: 0 0 var(--space-2); }
+.live-entry { padding: var(--space-2) 0; border-top: 1px solid #29394f; }
+.live-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.live-row .nums { margin-left: auto; }
+.live-reason { padding-top: var(--space-1); color: var(--muted); font-size: 12px; }
+.live-sample-warning { font-size: 11px; }
 @media (max-width: 1120px) {
   header { gap: var(--space-3); }
   .brand { min-width: 220px; }

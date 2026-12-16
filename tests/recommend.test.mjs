@@ -12,7 +12,11 @@ const ROLES = ["top", "jungle", "mid", "bot", "support"];
 async function recommendationRenderer() {
   const app = await readFile(new URL("../web/app.js", import.meta.url), "utf8");
   const helpers = app.slice(app.indexOf("function recommendationEvidence("), app.indexOf("// ---------- Scout ----------"));
-  return runInNewContext(`${app.split("\n")[10]}\n${app.split("\n")[11]}\n${helpers}\nrenderRecommendationPlan`);
+  const globals = ["const esc = ", "const GRADE = "].map((declaration) => {
+    const start = app.indexOf(declaration);
+    return app.slice(start, app.indexOf("\n", start));
+  }).join("\n");
+  return runInNewContext(`${globals}\n${helpers}\nrenderRecommendationPlan`);
 }
 
 function game(index, {

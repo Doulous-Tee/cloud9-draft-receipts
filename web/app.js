@@ -5,7 +5,8 @@ import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
 import { formatClaimReport } from "./core/report.js";
 import { recommendations } from "./core/recommend.js";
-import { championChip, filterChampions, renderChampionPicker, renderDraftBoard, renderReceiptTable, renderScoutInsights } from "./ui.js";
+import { liveSuggestions } from "./core/live.js";
+import { championChip, filterChampions, renderChampionPicker, renderDraftBoard, renderLiveSuggestions, renderReceiptTable, renderScoutInsights } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -301,6 +302,7 @@ function renderDraft() {
     actions: cur?.actions || [],
     nextAction: next,
   });
+  $("d-nextup").innerHTML = renderLiveSuggestions(liveSuggestions(GAMES, us, opp, series, scoutFilters()));
 
   const locked = cur ? [...cur.locked] : [...series.lockedChampions()];
   const used = cur ? cur.actions.map((a) => a.champion).filter(Boolean) : [];
