@@ -36,7 +36,7 @@ function formatRecommendationPlan(plan) {
     "",
     `**Our team:** ${markdownText(plan.ourTeam)}  `,
     `**Opponent:** ${markdownText(plan.opponent)}`,
-    ...(plan.sample ? [`**Shared sample:** ${plan.sample.n} games ${markdownText(plan.sample.scope)}`] : []),
+    ...(plan.sample ? [`**Opponent shared sample:** ${plan.sample.n} games ${markdownText(plan.sample.scope)}`] : []),
     "",
     "### Ban plan",
     "",
@@ -45,12 +45,11 @@ function formatRecommendationPlan(plan) {
     for (const row of plan.banPlan) lines.push(...planItem(row), "");
   } else lines.push("No qualifying ban recommendations (at least five games required).", "");
 
-  lines.push("### Protect plan", "");
+  lines.push("### Protect plan", "", ...(plan.protectSample ? [`**Our sample:** ${plan.protectSample.n} ${markdownText(plan.ourTeam)} games with draft records`, ""] : []));
   if (plan.protectPlan.length) {
     for (const row of plan.protectPlan) {
       lines.push(...planItem(row, "Ban evidence"));
-      lines.push(...evidenceLines(row.banEvidence, row.scope === "head-to-head" ? "Head-to-head ban evidence" : "Historical opponent-ban evidence"));
-      lines.push(...evidenceLines(row.sampleBanEvidence, "Bans in selected opponent sample"));
+      lines.push(...evidenceLines(row.banEvidence, "Head-to-head ban evidence"));
       lines.push(...evidenceLines(row.picked, "Our pick evidence"), "");
     }
   } else lines.push("No recorded opponent bans against our picked champions.", "");
@@ -91,8 +90,7 @@ function formatRecommendationPlan(plan) {
       lines.push(...evidenceLines(row.gameEvidence, "Game-number pick evidence"));
       for (const pick of row.picks) {
         lines.push(`  - ${markdownText(pick.reason)}`);
-        lines.push(...evidenceLines(pick, "Shared-sample pick evidence"));
-        lines.push(...evidenceLines(pick.gameEvidence, "Game-number pick evidence"));
+        lines.push(...evidenceLines(pick, "Game-number pick evidence"));
       }
       lines.push("");
     }

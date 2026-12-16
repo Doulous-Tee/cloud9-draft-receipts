@@ -47,7 +47,7 @@ test("Scout exposes the Our team prep plan with expandable evidence and report i
   assert.match(app, /formatClaimReport\(lastClaimResult, reportPlan\)/);
   assert.match(app, /recommendations\(GAMES, ourTeam, opponent, scoutFilters\(\)\)/);
   assert.ok(html.indexOf('id="scout-insights"') < html.indexOf('id="scout-plan"'));
-  assert.match(app, /Based on ' \+ sampleSize \+ " games "/);
+  assert.match(app, /Opponent sample: ' \+ sampleSize \+ " games "/);
   assert.match(app, /<details class="recommendation-caveat">/);
   assert.equal((app.match(/Observed picks, not proof he can\\'t play others\./g) || []).length, 1);
   assert.match(style, /\.recommendation-list\s*\{[^}]*list-style:\s*none/);

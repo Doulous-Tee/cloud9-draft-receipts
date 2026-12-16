@@ -1,5 +1,5 @@
 import { evidence } from "./evidence.js";
-import { bansAgainst, championRates, draftPosition, fearlessShift, opponentOf, ourPicksTargeted, playerPools, poolDepletion, scoutingGamesOf } from "./tendencies.js";
+import { bansAgainst, championRates, draftPosition, fearlessShift, opponentOf, playerPools, poolDepletion, scoutingGamesOf } from "./tendencies.js";
 
 const MIN_EVIDENCE_GAMES = 5;
 const THIN_POOL_SHARE = 0.7;
@@ -28,36 +28,27 @@ function banRecommendations(games, opponent, filters) {
     ));
 }
 
-function protectRecommendations(games, sampleGames, ourTeam, opponent, filters, sampleSize) {
+function protectRecommendations(ownGames, ourTeam, opponent) {
   if (!ourTeam || !opponent || ourTeam === opponent) return [];
 
-  const ownFilters = opponentSideFilters(filters);
-  const headToHeadDraftGames = sampleGames.filter((game) => opponentOf(game, opponent) === ourTeam && game.actions?.length);
-  const useHeadToHead = headToHeadDraftGames.length >= MIN_EVIDENCE_GAMES;
-  const source = ourPicksTargeted(games, ourTeam, {
-    limit: Number.MAX_SAFE_INTEGER,
-    filters: useHeadToHead ? { ...ownFilters, opponent } : ownFilters,
-  });
-  const sampleBans = new Map(bansAgainst(sampleGames, ourTeam, { includePast: true }).map((row) => [row.champion, row]));
+  const filters = { includePast: true };
+  const picks = new Map(championRates(ownGames, ourTeam, "pick", filters).map((row) => [row.champion, row]));
+  const headToHeadGames = ownGames.filter((game) => opponentOf(game, ourTeam) === opponent && game.actions?.length);
+  const headToHeadBans = new Map(bansAgainst(headToHeadGames, ourTeam, filters).map((row) => [row.champion, row]));
 
-  return source
-    .filter((row) => row.picked.k > 0 && row.bannedAgainst.k > 0)
-    .sort((a, b) => b.bannedAgainst.k - a.bannedAgainst.k || b.picked.k - a.picked.k || a.champion.localeCompare(b.champion))
+  return bansAgainst(ownGames, ourTeam, filters)
+    .filter((row) => picks.has(row.champion))
+    .sort((a, b) => b.k - a.k || picks.get(b.champion).k - picks.get(a.champion).k || a.champion.localeCompare(b.champion))
     .slice(0, 3)
     .map((row) => {
-      const sampleBan = sampleBans.get(row.champion) ?? evidence(0, headToHeadDraftGames.length);
-      const historicalBan = row.bannedAgainst;
-      const k = sampleBan.k;
-      const reason = useHeadToHead
-        ? `This opponent banned ${row.champion} in ${sampleBan.k} of ${sampleBan.n} head-to-head draft-record games; we picked it ${row.picked.k} of ${row.picked.n} own-team games. If it is central to our draft, expect another ban, first-pick it or have a backup.`
-        : `Opponents banned ${row.champion} in ${historicalBan.k} of ${historicalBan.n} games in our filtered history; we picked it ${row.picked.k} of ${row.picked.n} own-team games. This opponent banned it ${sampleBan.k} of ${sampleBan.n} head-to-head draft-record games. If it is central to our draft, expect another ban, first-pick it or have a backup.`;
+      const picked = picks.get(row.champion);
+      const headToHead = headToHeadBans.get(row.champion) ?? evidence(0, headToHeadGames.length);
+      const reason = `Opponents banned ${row.champion} against ${ourTeam} in ${row.k} of ${row.n} draft-record games; we picked it ${picked.k} of ${picked.n} own-team games. This opponent banned it ${headToHead.k} of ${headToHead.n} head-to-head draft-record games. If it is central to our draft, expect another ban, first-pick it or have a backup.`;
       return {
-        ...reasonWithEvidence(reason, evidence(k, sampleSize, sampleBan.receipts)),
-        champion: row.champion,
-        picked: row.picked,
-        banEvidence: useHeadToHead ? sampleBan : historicalBan,
-        sampleBanEvidence: sampleBan,
-        scope: useHeadToHead ? "head-to-head" : "general",
+        ...reasonWithEvidence(reason, row),
+        picked,
+        banEvidence: headToHead,
+        scope: "general",
       };
     });
 }
@@ -127,14 +118,14 @@ function firstPickRecommendation(games, opponent, filters, sampleSize) {
   };
 }
 
-function fearlessRecommendations(games, opponent, filters, sampleSize) {
+function fearlessRecommendations(games, opponent, filters) {
   const shift = fearlessShift(games, opponent, { limit: 50, filters });
   return [3, 4, 5].flatMap((gameNumber) => {
     const result = shift[`game${gameNumber}`];
     if (!result.games) return [];
     const picks = result.picks.slice(0, 2).map((row) => reasonWithEvidence(
       `${row.champion} was picked in ${row.k} of ${row.n} Game ${gameNumber} games.`,
-      { ...evidence(row.k, sampleSize, row.receipts), gameEvidence: row },
+      { ...row, gameEvidence: row },
     ));
     const top = result.picks[0] ?? evidence(0, result.games);
     const status = result.games < MIN_EVIDENCE_GAMES ? "n too small" : "late-game picks observed";
@@ -142,7 +133,7 @@ function fearlessRecommendations(games, opponent, filters, sampleSize) {
     return [{
       ...reasonWithEvidence(
         `Game ${gameNumber}: ${summary}; ${status}.`,
-        evidence(top.k, sampleSize, top.receipts),
+        evidence(top.k, result.games, top.receipts),
       ),
       gameNumber,
       picks,
@@ -159,10 +150,13 @@ export function recommendations(games, ourTeam, opponent, filters = {}) {
     n: sampleGames.length,
     scope: filters.includePast ? "including past players" : `${opponent || "the selected opponent"}'s current lineup`,
   };
+  const ownGames = ourTeam && opponent && ourTeam !== opponent ? scoutingGamesOf(games, ourTeam, opponentSideFilters(filters)) : [];
+  const protectSample = { n: ownGames.filter((game) => game.actions?.length).length };
   if (!opponent || ourTeam === opponent) {
     const emptyReason = !opponent ? "Choose an opponent to see recommendations." : "Choose a different team as the opponent.";
     return {
       sample,
+      protectSample,
       banPlan: [],
       protectPlan: [],
       poolPressure: [],
@@ -174,10 +168,11 @@ export function recommendations(games, ourTeam, opponent, filters = {}) {
   const sampleFilters = { ...filters, includePast: true };
   return {
     sample,
+    protectSample,
     banPlan: banRecommendations(sampleGames, opponent, sampleFilters),
-    protectPlan: protectRecommendations(games, sampleGames, ourTeam, opponent, filters, sample.n),
+    protectPlan: protectRecommendations(ownGames, ourTeam, opponent),
     poolPressure: poolRecommendations(sampleGames, opponent, sampleFilters, sample.n),
     firstPickNote: firstPickRecommendation(sampleGames, opponent, sampleFilters, sample.n),
-    fearlessNote: fearlessRecommendations(sampleGames, opponent, sampleFilters, sample.n),
+    fearlessNote: fearlessRecommendations(sampleGames, opponent, sampleFilters),
   };
 }

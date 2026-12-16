@@ -81,8 +81,7 @@ function recommendationEvidence(label, ev) {
 function recommendationExtras(item) {
   const rows = [];
   if (item.picked) rows.push(recommendationEvidence("Our pick rate", item.picked));
-  if (item.banEvidence) rows.push(recommendationEvidence(item.scope === "head-to-head" ? "Head-to-head ban evidence" : "Historical opponent-ban evidence", item.banEvidence));
-  if (item.sampleBanEvidence) rows.push(recommendationEvidence("Bans in selected opponent sample", item.sampleBanEvidence));
+  if (item.banEvidence) rows.push(recommendationEvidence("Head-to-head ban evidence", item.banEvidence));
   if (item.candidates) rows.push(...item.candidates.flatMap((candidate) => [
     recommendationEvidence("Shared sample · " + candidate.champion, candidate),
     recommendationEvidence("Player picks · " + candidate.champion, candidate.appearanceEvidence || candidate),
@@ -127,9 +126,9 @@ function renderRecommendationPlan(plan, ourTeam, opponent) {
     ? '<details class="recommendation-caveat"><summary>About player-pool evidence</summary><p>Observed picks, not proof he can\'t play others.</p></details>'
     : "";
   return '<div class="card recommendation-card"><div class="recommendation-heading"><div><h3>Prep plan vs ' + esc(opponent || "(choose an opponent)") +
-    '</h3><span>Based on ' + sampleSize + " games " + esc(scopeText) + '</span></div><span>Our team: ' + esc(ourTeam || "(choose a team)") + '</span></div><div class="recommendation-grid">' +
+    '</h3><span>Opponent sample: ' + sampleSize + " games " + esc(scopeText) + '</span></div><span>Our team: ' + esc(ourTeam || "(choose a team)") + '</span></div><div class="recommendation-grid">' +
     recommendationSection("Ban plan", plan.banPlan, "No qualifying pick-rate evidence (at least five games required).") +
-    recommendationSection("Protect our picks", plan.protectPlan, "No recorded bans against our picked champions.") +
+    recommendationSection("Protect our picks (based on " + (plan.protectSample?.n ?? 0) + " " + (ourTeam || "our team") + " games with draft records)", plan.protectPlan, "No recorded bans against our picked champions.") +
     recommendationSection("Opponent pool pressure", plan.poolPressure, "No player-pool records.", poolCaveat) +
     '<section class="recommendation-section"><h4>Draft position</h4><ul class="recommendation-list">' + firstPick + "</ul></section>" +
     '<section class="recommendation-section"><h4>Fearless · Games 3–5</h4>' + fearless + "</section></div></div>";

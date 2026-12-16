@@ -72,7 +72,6 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
       scope: "head-to-head",
       ...ev,
       banEvidence: { k: 7, n: 8, low: 0.6, high: 0.95, grade: "suggestive" },
-      sampleBanEvidence: { k: 6, n: 7, low: 0.5, high: 0.9, grade: "suggestive" },
       picked: { k: 8, n: 10, low: 0.5, high: 0.9, grade: "strong" },
     }],
     poolPressure: [{
@@ -103,7 +102,7 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
   assert.match(report, /Our \\\*Team\\\*/);
   assert.match(report, /Opp \\\| Team/);
   assert.match(report, /They picked Rumble in 7 of 10 games/);
-  assert.match(report, /\*\*Shared sample:\*\* 10 games with Opp\'s current lineup/);
+  assert.match(report, /\*\*Opponent shared sample:\*\* 10 games with Opp\'s current lineup/);
   assert.match(report, /Head-to-head ban evidence games:\*\* 7\/8/);
   assert.match(report, /Player appearances games:\*\* 9\/10/);
   assert.match(report, /Game-number pick evidence games:\*\* 3\/4/);
