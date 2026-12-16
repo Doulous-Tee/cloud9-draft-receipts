@@ -56,7 +56,7 @@ export function renderDraftBoard({ blueTeam, redTeam, firstTeam, actions = [], n
         }).join("") + "</div></div>";
     };
     const firstTag = team && firstTeam === team ? ' <small class="fp">FIRST PICK</small>' : "";
-    return '<section class="side ' + side + '" aria-label="' + side + ' side draft board"><h4>' + side.toUpperCase() + " · " + esc(team || "Awaiting teams") + firstTag +
+    return '<section class="side ' + side + '" aria-label="' + side + ' side draft board"><h4><span class="side-label ' + side + '">' + side.toUpperCase() + '</span><span class="side-team"> · ' + esc(team || "Awaiting teams") + "</span>" + firstTag +
       "</h4>" + slots("ban") + slots("pick") + "</section>";
   }).join("");
 }
