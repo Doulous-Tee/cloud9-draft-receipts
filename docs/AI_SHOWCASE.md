@@ -101,6 +101,6 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 
 ## What this shows, and what it doesn't
 
-- Junie sessions added features and tests, and the suite grew from 12 to 47 passing tests (49 after the session 8 review fixes).
+- Junie sessions added features and tests, and the suite grew from 12 to 47 passing tests (49 after the session 8 review fixes, and still 49 after session 9 and its review fixes).
 - Junie output was not accepted on test results alone. Session 6 shows why: its tests passed while the screen showed a wrong, empty section. Checking the real screen, then asking for a fix with regression tests, is what caught and closed it.
 - The screenshots show each session's summary and changed-file list. They don't show the full prompts or every edit, so the per-session descriptions above are based on the commit diffs.

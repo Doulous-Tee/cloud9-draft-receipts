@@ -52,7 +52,7 @@ The app uses `../derived/drafts.json` when it exists. It skips the 28 games the 
 
 ## Tests
 
-`npm test` runs 49 tests, all passing as of commit `e33d545`. The Python pipeline tests are separate (4 tests).
+`npm test` runs 49 tests, all passing. The Python pipeline tests are separate (4 tests).
 
 ## Real findings
 
@@ -95,7 +95,21 @@ scripts/serve.mjs        small static server
 tests/                   node --test unit tests and Python pipeline tests
 ```
 
-The screenshots in `docs/screens/` were taken on Dec 15, 2026, before the Draft Receipts redesign and the prep plan, so they show an earlier version of the UI.
+## Demo video
+
+The narrated demo video (under 3 minutes) is on YouTube: [youtu.be/Vv1S8RcSC-E](https://youtu.be/Vv1S8RcSC-E).
+
+## Screenshots
+
+Taken from the public synthetic demo (fictional teams) on Dec 16, 2026, with the receipt-paper design from session 9.
+
+| Scout | Self-scout |
+|---|---|
+| ![Scout tab: prep plan against an opponent](docs/screens/scout.png) | ![Self-scout tab: our team as opponents see us](docs/screens/self.png) |
+
+| Claim checker | Fearless draft room |
+|---|---|
+| ![Claim checker: a supported claim with the SUPPORTED stamp and receipts](docs/screens/claims.png) | ![Fearless draft room mid-draft with the Next up panel](docs/screens/draft.png) |
 
 ## AI assistance and tools
 

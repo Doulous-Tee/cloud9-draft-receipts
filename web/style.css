@@ -140,6 +140,8 @@ button:disabled { cursor: not-allowed; }
 .bar .ci { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: #a69b88; }
 .bar .pt { position: absolute; top: -3px; width: 3px; height: 15px; border-radius: 2px; background: var(--ink); }
 .nums { color: var(--muted); font: 13px/1.4 var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* Sentence-length notes reuse .nums; let them wrap instead of running off the card on narrower screens. */
+p.nums { white-space: normal; text-align: left; }
 .badge {
   display: inline-block;
   margin-left: var(--space-2);
