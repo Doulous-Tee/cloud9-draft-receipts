@@ -81,7 +81,8 @@ export function renderLiveSuggestions(suggestions) {
   const opponentTurn = suggestions.opponentNext;
   const ourTurn = suggestions.ourNext;
   const opponentHeading = opponentTurn
-    ? "Opponent likely · next " + opponentTurn.action + " in " + opponentTurn.phase
+    ? "Opponent likely · next " + opponentTurn.action + " in " + opponentTurn.phase +
+      (opponentTurn.drafter ? " (games where they drafted " + opponentTurn.drafter + ")" : "")
     : "Opponent likely";
   const optionsHeading = ourTurn
     ? "Our options · next " + ourTurn.action + " in " + ourTurn.phase

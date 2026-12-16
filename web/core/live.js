@@ -22,7 +22,7 @@ function seriesTurn(state, index) {
     ? current.firstTeam
     : current.secondTeam ?? state.teams?.find((candidate) => candidate !== current.firstTeam);
   const phase = phaseAt(index);
-  return team && phase ? { team, action: step.type, index, phase: phase.name } : null;
+  return team && phase ? { team, action: step.type, index, phase: phase.name, drafter: step.drafter } : null;
 }
 
 function nextTurn(state, team) {
@@ -64,7 +64,7 @@ function phaseActions(game, phase) {
     if (!action || action.type !== step.type || action.side !== expectedSide) return null;
     actions.push(action);
   }
-  return actions;
+  return { actions, firstSide: firstPick.side };
 }
 
 function opponentTendencies(games, opponent, turn, unavailable, filters) {
@@ -75,11 +75,16 @@ function opponentTendencies(games, opponent, turn, unavailable, filters) {
   const hits = new Map();
   let n = 0;
   for (const game of pool) {
-    const actions = phaseActions(game, phase);
-    if (!actions) continue;
-    n++;
+    const record = phaseActions(game, phase);
+    if (!record) continue;
     const side = game.blue.team === opponent ? "blue" : game.red.team === opponent ? "red" : null;
     if (!side) continue;
+    // Only compare like with like: first and second drafters ban and pick differently, so count
+    // only games where the opponent held the same draft position it holds in this draft.
+    const drafter = side === record.firstSide ? "first" : "second";
+    if (turn.drafter && drafter !== turn.drafter) continue;
+    n++;
+    const actions = record.actions;
     const champions = new Set(actions
       .filter((action) => action.side === side && action.type === turn.action && action.champion)
       .map((action) => action.champion));
@@ -111,7 +116,11 @@ function recommendationOptions(plan, turn, unavailable) {
     ? plan.banPlan
     : [
       ...plan.protectPlan,
-      ...plan.poolPressure.flatMap((item) => item.candidates ?? []),
+      // Pool-pressure candidates are the opponent's champions: as our pick they deny that player's pool.
+      ...plan.poolPressure.flatMap((item) => (item.candidates ?? []).map((candidate) => ({
+        ...candidate,
+        reason: "Deny pick vs " + item.player + (item.role ? " (" + item.role + ")" : "") + ": " + (candidate.reason ?? ""),
+      }))),
     ];
   const seen = new Set();
   return source.filter((item) => {

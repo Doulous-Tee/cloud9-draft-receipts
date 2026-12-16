@@ -111,6 +111,8 @@ test("Next up panel updates after a pick and undo", () => {
   const protectedPick = pickSuggestions.ourOptions.find((row) => row.champion === "Our Signature");
 
   assert.ok(protectedPick?.receipts.length > 0);
+  const denyPick = pickSuggestions.ourOptions.find((row) => row.champion === "Opponent Favorite");
+  assert.match(denyPick?.reason ?? "", /^Deny pick vs Opp (top|jungle|mid|bot|support) \((top|jungle|mid|bot|support)\): Opponent Favorite was picked in 6 of 6 player appearances\.$/);
   series.act("Our Signature");
   const afterPick = panel();
   series.undo();
@@ -129,4 +131,34 @@ test("Draft room renders the live panel through its action and undo refresh path
   assert.match(app, /\$\("d-nextup"\)\.innerHTML = renderLiveSuggestions\(liveSuggestions\(GAMES, us, opp, series, scoutFilters\(\)\)\)/);
   assert.match(app, /function act\(champ\)[\s\S]*?renderDraft\(\);/);
   assert.match(app, /\$\("d-undo"\)\.addEventListener\("click", \(\) => \{[\s\S]*?renderDraft\(\); \}\)/);
+});
+
+test("opponent tendencies only count games where the opponent held the same draft position (regression)", () => {
+  // Opp drafted first in 3 games (always banning "First Drafter Ban") and second in 5 games
+  // (always banning "Second Drafter Ban"). In this draft Us drafts first, so Opp is the second drafter.
+  const gameWith = (number, oppFirst) => {
+    const firstSide = "blue";
+    const blueTeam = oppFirst ? "Opp" : "Us";
+    const redTeam = oppFirst ? "Us" : "Opp";
+    const actions = DRAFT_ORDER.map((step) => {
+      const side = step.drafter === "first" ? firstSide : "red";
+      const oppActs = (side === "blue") === oppFirst;
+      let champion = "G" + number + " " + step.index;
+      if (oppActs && step.type === "ban" && step.index <= 5 && step.index < 2) champion = oppFirst ? "First Drafter Ban" : "Second Drafter Ban";
+      return { side, type: step.type, champion, order: step.index };
+    });
+    const players = (team) => ["top", "jungle", "mid", "bot", "support"].map((role) => ({ name: team + " " + role, role, champion: "x" }));
+    return { seriesId: "s" + number, gameNumber: 1, patch: "test", date: "2026-02-0" + number, tournament: "Synthetic Cup",
+      blue: { team: blueTeam, players: players(blueTeam) }, red: { team: redTeam, players: players(redTeam) }, actions, winner: "blue" };
+  };
+  const games = [1, 2, 3].map((n) => gameWith(n, true)).concat([4, 5, 6, 7, 8].map((n) => gameWith(n, false)));
+  const series = startSeries();
+  const suggestions = liveSuggestions(games, "Us", "Opp", series, { includePast: true });
+  const rows = Object.fromEntries(suggestions.opponentLikely.map((row) => [row.champion, row]));
+
+  assert.equal(suggestions.opponentNext.drafter, "second");
+  assert.equal(rows["Second Drafter Ban"].k, 5);
+  assert.equal(rows["Second Drafter Ban"].n, 5);
+  assert.equal(rows["First Drafter Ban"], undefined);
+  assert.match(renderLiveSuggestions(suggestions), /games where they drafted second/);
 });
