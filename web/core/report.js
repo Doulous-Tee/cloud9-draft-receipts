@@ -13,8 +13,86 @@ function markdownText(value) {
   return String(value ?? "").replace(/[\r\n]+/g, " ").replace(/[\\`*_{}\[\]()#+.!|<>~]/g, "\\$&");
 }
 
+function evidenceLines(ev, label = "Evidence") {
+  if (!ev) return [];
+  return [
+    `  - **${markdownText(label)} games:** ${ev.k}/${ev.n}`,
+    `  - **90% Wilson interval:** ${Math.round(ev.low * 100)}–${Math.round(ev.high * 100)}%`,
+    `  - **Evidence grade:** ${GRADES[ev.grade] || "Unknown"}`,
+  ];
+}
+
+function planItem(item, label = "Evidence") {
+  return [
+    `- ${markdownText(item.reason)}`,
+    ...evidenceLines(item, label),
+  ];
+}
+
+function formatRecommendationPlan(plan) {
+  if (!plan) return [];
+  const lines = [
+    "## Draft recommendations",
+    "",
+    `**Our team:** ${markdownText(plan.ourTeam)}  `,
+    `**Opponent:** ${markdownText(plan.opponent)}`,
+    "",
+    "### Ban plan",
+    "",
+  ];
+  if (plan.banPlan.length) {
+    for (const row of plan.banPlan) lines.push(...planItem(row), "");
+  } else lines.push("No qualifying ban recommendations (at least five games required).", "");
+
+  lines.push("### Protect plan", "");
+  if (plan.protectPlan.length) {
+    for (const row of plan.protectPlan) {
+      lines.push(...planItem(row, "Ban evidence"));
+      lines.push(...evidenceLines(row.picked, "Our pick evidence"), "");
+    }
+  } else lines.push("No recorded opponent bans against our picked champions.", "");
+
+  lines.push("### Opponent pool pressure", "");
+  if (plan.poolPressure.length) {
+    for (const row of plan.poolPressure) {
+      lines.push(`- **${markdownText(row.role || "Unknown role")} · ${markdownText(row.player)}:** ${markdownText(row.reason)}`);
+      lines.push(...evidenceLines(row), "");
+      for (const candidate of row.candidates) {
+        lines.push(`  - ${markdownText(candidate.reason)}`);
+        lines.push(...evidenceLines(candidate, "Pick evidence"));
+      }
+      lines.push("");
+    }
+  } else lines.push("No player-pool records.", "");
+
+  lines.push("### Draft position", "", ...planItem(plan.firstPickNote), "");
+  if (plan.firstPickNote.sideBreakdown) {
+    lines.push("- Side first-pick evidence:");
+    lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.overallFirstPick, "Overall first pick"));
+    lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.blue, "Blue-side first pick"));
+    lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.red, "Red-side first pick"));
+    lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.blueGames, "Blue-side games"));
+    lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.redGames, "Red-side games"), "");
+  }
+
+  lines.push("### Fearless: Games 3–5", "");
+  if (plan.fearlessNote.length) {
+    for (const row of plan.fearlessNote) {
+      lines.push(`- **Game ${row.gameNumber}:** ${markdownText(row.reason)}`);
+      lines.push(...evidenceLines(row));
+      for (const pick of row.picks) {
+        lines.push(`  - ${markdownText(pick.reason)}`);
+        lines.push(...evidenceLines(pick, "Pick evidence"));
+      }
+      lines.push("");
+    }
+  } else lines.push("No recorded Game 3–5 picks.", "");
+  lines.push("Recommendations describe observed draft tendencies, not win rates or guaranteed availability.", "");
+  return lines;
+}
+
 /** Format a claim check result as a standalone Markdown report. */
-export function formatClaimReport(result) {
+export function formatClaimReport(result, recommendationPlan = null) {
   const { claim, verdict, evidence: ev, receipts } = result;
   const label = VERDICTS[verdict] || "Unknown";
   const interval = Math.round(ev.low * 100) + "–" + Math.round(ev.high * 100) + "%";
@@ -43,5 +121,6 @@ export function formatClaimReport(result) {
       games,
     ] : [games.trimEnd()]),
     "",
+    ...formatRecommendationPlan(recommendationPlan),
   ].join("\n");
 }

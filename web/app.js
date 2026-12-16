@@ -4,6 +4,7 @@ import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, t
 import { checkClaim, claimText } from "./core/claims.js";
 import { pct, describe } from "./core/evidence.js";
 import { formatClaimReport } from "./core/report.js";
+import { recommendations } from "./core/recommend.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -68,15 +69,68 @@ function fearlessGame(gameNumber, result) {
     '<div><b>Top picks</b>' + fearlessRows(result.picks) + '</div><div><b>Top bans</b>' + fearlessRows(result.bans) + "</div></div>";
 }
 
+function recommendationEvidence(label, ev) {
+  return '<div class="recommendation-evidence"><b>' + esc(label) + ":</b> " + ev.k + "/" + ev.n + " games · 90% Wilson " +
+    Math.round(ev.low * 100) + "–" + Math.round(ev.high * 100) + "% · " + esc(GRADE[ev.grade] || "Unknown") + " grade</div>";
+}
+
+function recommendationExtras(item) {
+  const rows = [];
+  if (item.picked) rows.push(recommendationEvidence("Our pick rate", item.picked));
+  if (item.candidates) rows.push(...item.candidates.map((candidate) => recommendationEvidence(candidate.reason, candidate)));
+  if (item.sideBreakdown) {
+    rows.push(recommendationEvidence("Drafted first overall", item.sideBreakdown.overallFirstPick));
+    rows.push(recommendationEvidence("Drafted first on blue", item.sideBreakdown.blue));
+    rows.push(recommendationEvidence("Drafted first on red", item.sideBreakdown.red));
+    rows.push(recommendationEvidence("Blue-side games among known-order records", item.sideBreakdown.blueGames));
+    rows.push(recommendationEvidence("Red-side games among known-order records", item.sideBreakdown.redGames));
+  }
+  if (item.picks) rows.push(...item.picks.map((pick) => recommendationEvidence(pick.reason, pick)));
+  return rows.join("");
+}
+
+function recommendationItem(item) {
+  const label = item.player ? esc((item.role || "Unknown role") + " · " + item.player + ": ") : "";
+  return '<li><details><summary>' + label + esc(item.reason) + ' <span class="recommendation-count">' + item.k + "/" + item.n + " · " +
+    esc(GRADE[item.grade] || "Unknown") + '</span></summary>' + recommendationEvidence("Evidence", item) + recommendationExtras(item) + "</details></li>";
+}
+
+function recommendationSection(title, rows, emptyText) {
+  return '<section class="recommendation-section"><h4>' + esc(title) + "</h4>" + (rows.length
+    ? '<ul class="recommendation-list">' + rows.map(recommendationItem).join("") + "</ul>"
+    : '<div class="empty">' + esc(emptyText) + "</div>") + "</section>";
+}
+
+function renderRecommendationPlan(plan, ourTeam, opponent) {
+  const firstPick = recommendationItem(plan.firstPickNote);
+  const fearless = plan.fearlessNote.length
+    ? '<ul class="recommendation-list">' + plan.fearlessNote.map(recommendationItem).join("") + "</ul>"
+    : '<div class="empty">No recorded Game 3–5 picks.</div>';
+  return '<div class="card recommendation-card"><div class="recommendation-heading"><h3>Prep plan vs ' + esc(opponent || "(choose an opponent)") +
+    '</h3><span>Our team: ' + esc(ourTeam || "(choose a team)") + '</span></div><div class="recommendation-grid">' +
+    recommendationSection("Ban plan", plan.banPlan, "No qualifying pick-rate evidence (at least five games required).") +
+    recommendationSection("Protect our picks", plan.protectPlan, "No recorded bans against our picked champions.") +
+    recommendationSection("Opponent pool pressure", plan.poolPressure, "No player-pool records.") +
+    '<section class="recommendation-section"><h4>Draft position</h4><ul class="recommendation-list">' + firstPick + "</ul></section>" +
+    '<section class="recommendation-section"><h4>Fearless · Games 3–5</h4>' + fearless + "</section></div></div>";
+}
+
 // ---------- Scout ----------
-function renderScout() {
-  const team = $("scout-team").value;
-  const filters = {
+function scoutFilters() {
+  return {
     side: $("scout-side").value || null,
     since: $("scout-since").value || null,
     patch: $("scout-patch").value || null,
     includePast: $("scout-past").checked,
   };
+}
+
+function renderScout() {
+  const team = $("scout-team").value;
+  const ourTeam = $("scout-our-team").value;
+  const filters = scoutFilters();
+  const plan = recommendations(GAMES, ourTeam, team, filters);
+  $("scout-plan").innerHTML = renderRecommendationPlan(plan, ourTeam, team);
   $("scout-bans").innerHTML = list(championRates(GAMES, team, "ban", filters));
   $("scout-fp").innerHTML = list(championRates(GAMES, team, "firstPick", filters));
   const sh = fearlessShift(GAMES, team, { limit: 4, filters });
@@ -244,6 +298,7 @@ async function main() {
 
   const c9 = TEAMS.find((t) => /cloud9/i.test(t.team));
   fillSelect($("scout-team"), TEAMS);
+  fillSelect($("scout-our-team"), TEAMS, c9 ? c9.team : TEAMS[0].team);
   fillSelect($("self-team"), TEAMS, c9 ? c9.team : TEAMS[0].team);
   ["self-team", "self-side", "self-since", "self-patch", "self-past"].forEach((id) => $(id).addEventListener("change", renderSelf));
   renderSelf();
@@ -256,8 +311,11 @@ async function main() {
     for (const g of GAMES) if (g.blue.team === c9.team || g.red.team === c9.team) { const o = g.blue.team === c9.team ? g.red.team : g.blue.team; freq.set(o, (freq.get(o) || 0) + 1); }
     const top = [...freq].sort((a, b) => b[1] - a[1])[0];
     if (top) { $("scout-team").value = top[0]; $("d-opp").value = top[0]; }
+  } else {
+    const other = TEAMS.find((t) => t.team !== $("scout-our-team").value);
+    if (other) $("scout-team").value = other.team;
   }
-  ["scout-team", "scout-side", "scout-since", "scout-patch", "scout-past"].forEach((id) => $(id).addEventListener("change", renderScout));
+  ["scout-team", "scout-our-team", "scout-side", "scout-since", "scout-patch", "scout-past"].forEach((id) => $(id).addEventListener("change", renderScout));
   renderScout();
 
   exampleClaims();
@@ -273,7 +331,11 @@ async function main() {
   });
   $("c-download").addEventListener("click", () => {
     if (!lastClaimResult) return;
-    const blob = new Blob([formatClaimReport(lastClaimResult)], { type: "text/markdown;charset=utf-8" });
+    const ourTeam = $("scout-our-team").value;
+    const opponent = $("scout-team").value;
+    const plan = recommendations(GAMES, ourTeam, opponent, scoutFilters());
+    const reportPlan = { ...plan, ourTeam, opponent };
+    const blob = new Blob([formatClaimReport(lastClaimResult, reportPlan)], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

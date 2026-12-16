@@ -58,3 +58,49 @@ test("does not mutate the supplied checker result", () => {
 
   assert.deepEqual(input, before);
 });
+
+test("includes an escaped recommendations plan with evidence in the Markdown export", () => {
+  const ev = { k: 7, n: 10, low: 0.45, high: 0.88, grade: "suggestive" };
+  const plan = {
+    ourTeam: "Our *Team*",
+    opponent: "Opp | Team",
+    banPlan: [{ champion: "Rumble", reason: "They picked Rumble in 7 of 10 games.", ...ev }],
+    protectPlan: [{
+      champion: "Azir",
+      reason: "Opponents banned Azir against us.",
+      ...ev,
+      picked: { k: 8, n: 10, low: 0.5, high: 0.9, grade: "strong" },
+    }],
+    poolPressure: [{
+      role: "mid",
+      player: "Player [One]",
+      reason: "The top two picks accounted for 9 of 10 games.",
+      ...ev,
+      candidates: [{ reason: "Consider banning Azir.", k: 6, n: 10, low: 0.3, high: 0.8, grade: "suggestive" }],
+    }],
+    firstPickNote: { reason: "They drafted first on blue.", ...ev, sideBreakdown: {
+      blue: ev, red: ev,
+      blueGames: { k: 6, n: 10, low: 0.3, high: 0.8, grade: "suggestive" },
+      redGames: { k: 4, n: 10, low: 0.2, high: 0.7, grade: "thin" },
+    } },
+    fearlessNote: [{
+      gameNumber: 3,
+      reason: "Game 3 n too small; observed late-game picks.",
+      ...ev,
+      picks: [{ reason: "Observed Rumble in Game 3.", ...ev }],
+    }],
+  };
+
+  const report = formatClaimReport(result("supported"), plan);
+
+  assert.match(report, /## Draft recommendations/);
+  assert.match(report, /Our \\\*Team\\\*/);
+  assert.match(report, /Opp \\\| Team/);
+  assert.match(report, /They picked Rumble in 7 of 10 games/);
+  assert.match(report, /\*\*90% Wilson interval:\*\* 45–88%/);
+  assert.match(report, /\*\*Evidence grade:\*\* Suggestive/);
+  assert.match(report, /Player \\\[One\\\]/);
+  assert.match(report, /Fearless: Games 3–5/);
+  assert.match(report, /n too small/);
+  assert.match(report, /not win rates or guaranteed availability/);
+});

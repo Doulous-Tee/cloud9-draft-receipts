@@ -27,11 +27,12 @@ function receipt(game, team) {
   return { seriesId: game.seriesId, gameNumber: game.gameNumber, date: game.date, opponent: opponentOf(game, team), tournament: game.tournament };
 }
 
-/** Games the team played, optionally filtered by side, game number in series and date. */
-export function gamesOf(games, team, { side = null, minGame = 1, maxGame = 99, since = null, patch = null } = {}) {
+/** Games the team played, optionally filtered by side, opponent, game number in series and date. */
+export function gamesOf(games, team, { side = null, opponent = null, minGame = 1, maxGame = 99, since = null, patch = null } = {}) {
   return games.filter((g) => {
     const s = sideOf(g, team);
     if (!s) return false;
+    if (opponent && opponentOf(g, team) !== opponent) return false;
     if (side && s !== side) return false;
     if (g.gameNumber < minGame || g.gameNumber > maxGame) return false;
     if (since && g.date < since) return false;

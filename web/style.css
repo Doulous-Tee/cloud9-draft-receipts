@@ -56,3 +56,14 @@ footer { color:var(--muted); font-size:11px; padding:16px 20px 24px; text-align:
 .summary { color:var(--text); background:#10243a; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:0 0 12px; }
 .sub { margin:-2px 0 4px; font-size:11px; }
 .card h3 small { text-transform:none; letter-spacing:0; font-weight:400; }
+.recommendation-card { border-color:#31506d; }
+.recommendation-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px; color:var(--muted); }
+.recommendation-heading h3 { margin:0; }
+.recommendation-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px 20px; }
+.recommendation-section h4 { margin:0 0 6px; color:var(--sky); }
+.recommendation-list { list-style:disc; margin:0; padding-left:20px; }
+.recommendation-list li { padding:3px 0; }
+.recommendation-list details summary { cursor:pointer; }
+.recommendation-count { color:var(--muted); font-size:12px; white-space:nowrap; }
+.recommendation-evidence { color:var(--muted); font-size:12px; padding:3px 0 0 8px; }
+@media (max-width: 1000px) { .recommendation-grid { grid-template-columns:1fr; } }

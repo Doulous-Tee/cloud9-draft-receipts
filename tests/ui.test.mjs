@@ -30,3 +30,17 @@ test("Fearless shift renders games 1-5 and guards percentages by each row's samp
   assert.match(app, /Top bans/);
   assert.match(app, /r\.n < 5 \? "n too small" : pct\(r\.rate\)/);
 });
+
+test("Scout exposes the Our team prep plan with expandable evidence and report integration", async () => {
+  const html = await readFile(resolve(projectRoot, "web/index.html"), "utf8");
+  const app = await readFile(resolve(projectRoot, "web/app.js"), "utf8");
+
+  assert.match(html, /id="scout-our-team"/);
+  assert.match(html, /id="scout-plan"/);
+  assert.match(app, /fillSelect\(\$\("scout-our-team"\), TEAMS, c9 \? c9\.team : TEAMS\[0\]\.team\)/);
+  assert.match(app, /function renderRecommendationPlan/);
+  assert.match(app, /<details>/);
+  assert.match(app, /90% Wilson/);
+  assert.match(app, /formatClaimReport\(lastClaimResult, reportPlan\)/);
+  assert.match(app, /recommendations\(GAMES, ourTeam, opponent, scoutFilters\(\)\)/);
+});
