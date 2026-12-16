@@ -12,3 +12,5 @@ __pycache__/
 
 .idea/workspace.xml
 .idea/shelf/
+# Stray local build output folders (never commit)
+pages-session9-*/

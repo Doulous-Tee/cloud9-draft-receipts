@@ -156,7 +156,7 @@ button:disabled { cursor: not-allowed; }
 .badge.suggestive { color: var(--stamp-amber); }
 .badge.thin { color: var(--pencil); }
 .legend { color: var(--shell-muted); font-size: 13px; }
-.legend .badge { margin-right: var(--space-1); }
+.legend .badge { margin-right: var(--space-1); background: var(--paper); }
 .pools { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-3); }
 .pool h4 { margin: 0 0 var(--space-2); }
 .pool h4 small { color: var(--muted); font-weight: 500; }
@@ -215,7 +215,7 @@ tr.miss .result-mark { color: var(--stamp-red); }
 .side { min-width: 0; padding: var(--space-3); border: 1px solid #bfb39f; border-radius: 2px; background: var(--paper-raised); color: var(--ink); }
 .side h4 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-3); font-size: 14px; }
 .side-label { font: 800 11px/1.3 var(--mono); letter-spacing: .06em; }
-.side-label.blue { color: #4c6275; }
+.side-label.blue { color: var(--ink); text-decoration: underline; text-decoration-style: dashed; text-underline-offset: 3px; }
 .side-label.red { color: #8d4640; }
 .side-team { color: var(--ink); }
 .side h4 .fp { padding: 2px 6px; border: 1px dashed #746a5c; border-radius: 2px; background: transparent; color: #39342c; font: 700 10px/1.3 var(--mono); }
@@ -312,3 +312,11 @@ footer { padding: var(--space-5) clamp(16px, 3vw, 36px) var(--space-6); color: v
   .pick-row { flex-wrap: wrap; }
   #d-search { flex-basis: 100%; }
 }
+/* Unavailable champions in the draft picker: keep the full name readable and put the reason on its own line. */
+.champ.unavailable { flex-wrap: wrap; row-gap: 2px; }
+.champ .champion-chip { flex-shrink: 0; max-width: 100%; }
+.champ-status { white-space: nowrap; }
+/* Draft board slots are narrow: let champion names wrap instead of truncating to a few letters. */
+.slot .champion-chip { gap: 3px; padding: 2px 4px; font-size: 10px; }
+.slot .champion-initials { display: none; }
+.slot .champion-chip > span:last-child { white-space: normal; overflow-wrap: normal; }
