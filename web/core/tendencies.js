@@ -28,14 +28,84 @@ function receipt(game, team) {
 }
 
 /** Games the team played, optionally filtered by side, game number in series and date. */
-export function gamesOf(games, team, { side = null, minGame = 1, maxGame = 99, since = null } = {}) {
+export function gamesOf(games, team, { side = null, minGame = 1, maxGame = 99, since = null, patch = null } = {}) {
   return games.filter((g) => {
     const s = sideOf(g, team);
     if (!s) return false;
     if (side && s !== side) return false;
     if (g.gameNumber < minGame || g.gameNumber > maxGame) return false;
     if (since && g.date < since) return false;
+    if (patch && String(g.patch ?? "") !== String(patch)) return false;
     return true;
+  });
+}
+
+const ROLE_ORDER = ["top", "jungle", "mid", "bot", "support"];
+
+function normalizedRole(role) {
+  const value = String(role ?? "").trim().toLowerCase();
+  return ROLE_ORDER.includes(value) ? value : null;
+}
+
+/** Infer one current player per role from each player's latest date in that role. */
+export function currentRoster(games, team) {
+  const latestByPlayerRole = new Map();
+  for (const g of games) {
+    const side = sideOf(g, team);
+    if (!side) continue;
+    for (const player of g[side].players || []) {
+      const role = normalizedRole(player.role);
+      if (!role || !player.name) continue;
+      const key = role + "\0" + player.name;
+      const previous = latestByPlayerRole.get(key);
+      if (!previous || String(g.date ?? "") > previous.date) {
+        latestByPlayerRole.set(key, { name: player.name, role, date: String(g.date ?? "") });
+      }
+    }
+  }
+
+  const roster = new Map();
+  for (const candidate of latestByPlayerRole.values()) {
+    const previous = roster.get(candidate.role);
+    if (!previous || candidate.date > previous.date ||
+      (candidate.date === previous.date && candidate.name < previous.name)) {
+      roster.set(candidate.role, candidate);
+    }
+  }
+  return new Map([...roster].map(([role, player]) => [role, player.name]));
+}
+
+function latestRoleByPlayer(games, team) {
+  const latest = new Map();
+  for (const g of games) {
+    const side = sideOf(g, team);
+    if (!side) continue;
+    for (const player of g[side].players || []) {
+      if (!player.name) continue;
+      const role = normalizedRole(player.role) || player.role || null;
+      const date = String(g.date ?? "");
+      const previous = latest.get(player.name);
+      const roleOrder = (r) => {
+        const index = ROLE_ORDER.indexOf(normalizedRole(r));
+        return index < 0 ? ROLE_ORDER.length : index;
+      };
+      if (!previous || date > previous.date || (date === previous.date && roleOrder(role) < roleOrder(previous.role))) {
+        latest.set(player.name, { role, date });
+      }
+    }
+  }
+  return latest;
+}
+
+function scoutingGamesOf(games, team, filters = {}) {
+  const pool = gamesOf(games, team, filters);
+  if (filters.includePast) return pool;
+  const roster = currentRoster(games, team);
+  if (roster.size !== ROLE_ORDER.length) return [];
+  return pool.filter((g) => {
+    const side = sideOf(g, team);
+    const lineup = new Map((g[side].players || []).map((p) => [normalizedRole(p.role), p.name]));
+    return [...roster].every(([role, name]) => lineup.get(role) === name);
   });
 }
 
@@ -68,7 +138,7 @@ export function firstAction(game, team, type) {
  */
 export function championRates(games, team, type, filters = {}) {
   // "firstPick" = the opening pick of the draft, so only games where this team drafted first count.
-  const pool = gamesOf(games, team, filters).filter((g) =>
+  const pool = scoutingGamesOf(games, team, filters).filter((g) =>
     type === "pick" || (type === "firstPick" ? draftedFirst(g, team) === true : g.actions && g.actions.length));
   const hits = new Map();
   for (const g of pool) {
@@ -86,17 +156,21 @@ export function championRates(games, team, type, filters = {}) {
 /** Each player's champion pool on this team: {name, role, games, champions:[{champion, ...evidence}]} */
 export function playerPools(games, team, filters = {}) {
   const pool = gamesOf(games, team, filters);
+  const roster = filters.includePast ? null : currentRoster(games, team);
+  const currentRoleByName = roster ? new Map([...roster].map(([role, name]) => [name, role])) : null;
+  const historicalRoles = filters.includePast ? latestRoleByPlayer(games, team) : null;
   const players = new Map();
   for (const g of pool) {
     for (const p of g[sideOf(g, team)].players) {
-      if (!players.has(p.name)) players.set(p.name, { name: p.name, role: p.role, games: 0, byChamp: new Map() });
+      const role = filters.includePast ? (historicalRoles.get(p.name)?.role ?? p.role ?? null) : currentRoleByName.get(p.name);
+      if (!filters.includePast && !role) continue;
+      if (!players.has(p.name)) players.set(p.name, { name: p.name, role, games: 0, byChamp: new Map() });
       const rec = players.get(p.name);
       rec.games += 1;
       if (!rec.byChamp.has(p.champion)) rec.byChamp.set(p.champion, []);
       rec.byChamp.get(p.champion).push(receipt(g, team));
     }
   }
-  const roleOrder = ["top", "jungle", "mid", "bot", "support"];
   return [...players.values()]
     .map((p) => ({
       name: p.name,
@@ -106,7 +180,8 @@ export function playerPools(games, team, filters = {}) {
         .map(([champion, rs]) => ({ champion, ...evidence(rs.length, p.games, rs) }))
         .sort((a, b) => b.k - a.k || a.champion.localeCompare(b.champion)),
     }))
-    .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || b.games - a.games);
+    .sort((a, b) => (ROLE_ORDER.indexOf(a.role) < 0 ? ROLE_ORDER.length : ROLE_ORDER.indexOf(a.role)) -
+      (ROLE_ORDER.indexOf(b.role) < 0 ? ROLE_ORDER.length : ROLE_ORDER.indexOf(b.role)) || b.games - a.games);
 }
 
 /**
@@ -147,19 +222,34 @@ export function banTargets(games, team, unavailable, { limit = 5, filters = {} }
   return rows.sort((a, b) => b.low - a.low || b.k - a.k || a.champion.localeCompare(b.champion)).slice(0, limit);
 }
 
-/** Compare a team's picks in Game 1 against Game 2+ (the Fearless shift). */
+/** Compare a team's picks and bans in each game number of the Fearless series. */
 export function fearlessShift(games, team, { limit = 6, filters = {} } = {}) {
-  const f1 = { ...filters, maxGame: 1 };
-  const f2 = { ...filters, minGame: 2 };
-  return {
-    game1: { games: gamesOf(games, team, f1).length, picks: championRates(games, team, "pick", f1).slice(0, limit) },
-    later: { games: gamesOf(games, team, f2).length, picks: championRates(games, team, "pick", f2).slice(0, limit) },
+  const gameFilters = (gameNumber) => ({
+    ...filters,
+    minGame: Math.max(filters.minGame ?? 1, gameNumber),
+    maxGame: Math.min(filters.maxGame ?? 99, gameNumber),
+  });
+  const result = {};
+  for (let gameNumber = 1; gameNumber <= 5; gameNumber++) {
+    const gameFilter = gameFilters(gameNumber);
+    result["game" + gameNumber] = {
+      games: scoutingGamesOf(games, team, gameFilter).length,
+      picks: championRates(games, team, "pick", gameFilter).slice(0, limit),
+      bans: championRates(games, team, "ban", gameFilter).slice(0, limit),
+    };
+  }
+  const laterFilters = { ...filters, minGame: Math.max(filters.minGame ?? 1, 2) };
+  result.later = {
+    games: scoutingGamesOf(games, team, laterFilters).length,
+    picks: championRates(games, team, "pick", laterFilters).slice(0, limit),
+    bans: championRates(games, team, "ban", laterFilters).slice(0, limit),
   };
+  return result;
 }
 
 /** How often the team drafts first, overall and per side (2026 First Selection makes this a choice). */
 export function draftPosition(games, team, filters = {}) {
-  const known = gamesOf(games, team, filters).filter((g) => draftedFirst(g, team) !== null);
+  const known = scoutingGamesOf(games, team, filters).filter((g) => draftedFirst(g, team) !== null);
   const row = (gs) => {
     const hits = gs.filter((g) => draftedFirst(g, team));
     return evidence(hits.length, gs.length, hits.map((g) => receipt(g, team)));
@@ -179,7 +269,7 @@ export function draftPosition(games, team, filters = {}) {
  * so a coach can tell "they take away our pick" from "they ban a meta champion we'd never play".
  */
 export function bansAgainst(games, team, filters = {}) {
-  const pool = gamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
+  const pool = scoutingGamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
   const hits = new Map();
   const picked = new Map();
   const own = new Map();
@@ -209,7 +299,7 @@ export function bansAgainst(games, team, filters = {}) {
  */
 export function ourPicksTargeted(games, team, { limit = 8, filters = {} } = {}) {
   const against = new Map(bansAgainst(games, team, filters).map((r) => [r.champion, r]));
-  const pool = gamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
+  const pool = scoutingGamesOf(games, team, filters).filter((g) => g.actions && g.actions.length);
   return championRates(games, team, "pick", filters).slice(0, limit).map((p) => {
     const a = against.get(p.champion);
     const bannedAgainst = a ? evidence(a.k, pool.length, a.receipts) : evidence(0, pool.length);

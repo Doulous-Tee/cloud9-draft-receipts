@@ -14,7 +14,13 @@ show("bans", championRates(games, team, "ban"));
 show("bans 2026", championRates(games, team, "ban", { since: "2026-01-01" }));
 show("first picks", championRates(games, team, "firstPick"));
 const sh = fearlessShift(games, team, { limit: 5 });
-show("G1 picks", sh.game1.picks); show("G2+ picks", sh.later.picks);
+for (let gameNumber = 1; gameNumber <= 5; gameNumber++) {
+  const game = sh["game" + gameNumber];
+  console.log("Game " + gameNumber + ": " + game.games + " games");
+  show("G" + gameNumber + " picks", game.picks);
+  show("G" + gameNumber + " bans", game.bans);
+}
+show("G2+ picks", sh.later.picks); // retain the aggregate for existing report readers
 const dp = draftPosition(games, team, { since: "2026-01-01" });
 console.log("2026 drafts first: overall " + describe(dp.overall) + " | on blue " + describe(dp.blue) + " | on red " + describe(dp.red));
 for (const p of playerPools(games, team, { since: "2026-01-01" }).filter((p) => p.games >= 8)) show("pool " + p.name + " (" + p.role + ", " + p.games + "g)", p.champions, 4);

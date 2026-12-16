@@ -129,6 +129,115 @@ test("player pools, depletion and ban targets respect fearless locks", () => {
   assert.equal(shift.later.games, 1);
 });
 
+function rosterGame(id, date, players, { gameNumber = 1, patch = "14.1", side = "blue", pick = "Pick", ban = "Ban", actions = null } = {}) {
+  const opponentPlayers = ["top", "jungle", "mid", "bot", "support"].map((role) => ({ name: "O-" + role, role, champion: "O-" + role + "-champ" }));
+  const teamPlayers = players.map((p, i) => ({ ...p, champion: p.champion || (i === 0 ? pick : "T-champ-" + i) }));
+  const blue = side === "blue" ? { team: "T", players: teamPlayers } : { team: "O", players: opponentPlayers };
+  const red = side === "red" ? { team: "T", players: teamPlayers } : { team: "O", players: opponentPlayers };
+  const teamSide = side;
+  return {
+    seriesId: id, gameNumber, date, patch, tournament: "T", blue, red,
+    actions: actions ?? [
+      { side: teamSide, type: "ban", champion: ban, order: 0 },
+      { side: teamSide, type: "pick", champion: pick, order: 1 },
+    ],
+    winner: "blue",
+  };
+}
+
+const LINEUP = [
+  { name: "TopNew", role: "top" },
+  { name: "Jungle", role: "jungle" },
+  { name: "Mid", role: "mid" },
+  { name: "Bot", role: "bot" },
+  { name: "Support", role: "support" },
+];
+
+test("player pools default to the latest player per role and retain that player's filtered history", () => {
+  const games = [
+    rosterGame("new-player-prior", "2025-01-15", LINEUP, { pick: "PriorPick" }),
+    rosterGame("old-lineup", "2025-01-01", [{ ...LINEUP[0], name: "TopOld" }, ...LINEUP.slice(1)], { pick: "OldPick" }),
+    rosterGame("current-lineup", "2025-02-01", LINEUP, { pick: "CurrentPick" }),
+  ];
+  const pools = playerPools(games, "T");
+  assert.deepEqual(pools.map((p) => p.name).sort(), ["Bot", "Jungle", "Mid", "Support", "TopNew"]);
+  const top = pools.find((p) => p.role === "top");
+  assert.equal(top.games, 2);
+  assert.ok(top.champions.some((c) => c.champion === "PriorPick"));
+  assert.ok(!pools.some((p) => p.name === "TopOld"));
+
+  const historical = playerPools(games, "T", { includePast: true });
+  assert.ok(historical.some((p) => p.name === "TopOld"));
+  assert.equal(championRates(games, "T", "pick").reduce((n, r) => n + r.k, 0), 2);
+  assert.equal(championRates(games, "T", "pick", { includePast: true }).reduce((n, r) => n + r.k, 0), 3);
+});
+
+test("latest roster inference is date-based, role-aware, and deterministic for same-date ties", () => {
+  const games = [
+    rosterGame("latest", "2025-03-01", [
+      { name: "RoleSwap", role: "mid" }, { name: "TopB", role: "top" },
+      { name: "TopA", role: "top" }, { name: "Jungle", role: "jungle" }, { name: "Support", role: "support" },
+    ]),
+    rosterGame("older", "2025-01-01", [
+      { name: "RoleSwap", role: "top" }, { name: "MidOld", role: "mid" },
+      { name: "Jungle", role: "jungle" }, { name: "Bot", role: "bot" }, { name: "Support", role: "support" },
+    ]),
+    rosterGame("swap-latest", "2025-02-01", [
+      { name: "TopNew", role: "top" }, { name: "RoleSwap", role: "mid" },
+      { name: "Jungle", role: "jungle" }, { name: "Bot", role: "bot" }, { name: "Support", role: "support" },
+    ]),
+  ];
+  const pools = playerPools(games, "T");
+  assert.equal(pools.find((p) => p.role === "top").name, "TopA");
+  assert.equal(pools.find((p) => p.role === "mid").name, "RoleSwap");
+  assert.equal(pools.find((p) => p.name === "RoleSwap").games, 3);
+  assert.ok(!pools.some((p) => p.name === "TopB" || p.name === "TopNew"));
+});
+
+test("patch, side, date, and current-lineup filters compose for team tendencies and pools", () => {
+  const games = [
+    rosterGame("match", "2025-02-01", LINEUP, { patch: "14.2", side: "blue", pick: "MatchPick" }),
+    rosterGame("wrong-patch", "2025-02-02", LINEUP, { patch: "14.1", side: "blue", pick: "OtherPatch" }),
+    rosterGame("wrong-side", "2025-02-03", LINEUP, { patch: "14.2", side: "red", pick: "OtherSide" }),
+    rosterGame("too-old", "2025-01-01", LINEUP, { patch: "14.2", side: "blue", pick: "OldDate" }),
+  ];
+  const filters = { patch: "14.2", side: "blue", since: "2025-02-01" };
+  assert.deepEqual(championRates(games, "T", "pick", filters).map((r) => r.champion), ["MatchPick"]);
+  assert.equal(playerPools(games, "T", filters).find((p) => p.role === "top").games, 1);
+  assert.deepEqual(championRates(games, "T", "pick", { ...filters, includePast: true }).map((r) => r.champion), ["MatchPick"]);
+});
+
+test("Fearless shift separates Games 1-5, reports picks and bans, and respects game ranges", () => {
+  const games = [];
+  for (let gameNumber = 1; gameNumber <= 5; gameNumber++) {
+    for (let series = 0; series < 5; series++) {
+      const missingDraft = gameNumber === 1 && series === 0;
+      games.push(rosterGame("s" + series, "2025-02-01", LINEUP, {
+        gameNumber,
+        pick: "Game" + gameNumber + "Pick",
+        ban: "Game" + gameNumber + "Ban",
+        actions: missingDraft ? [] : undefined,
+      }));
+    }
+  }
+  games.push(rosterGame("extra", "2025-02-02", LINEUP, { gameNumber: 1, pick: "Game1Pick", ban: "Game1Ban" }));
+  const shift = fearlessShift(games, "T");
+  assert.deepEqual([shift.game1.games, shift.game2.games, shift.game3.games, shift.game4.games, shift.game5.games], [6, 5, 5, 5, 5]);
+  assert.equal(shift.game1.picks.find((r) => r.champion === "Game1Pick").n, 6);
+  assert.equal(shift.game1.bans.find((r) => r.champion === "Game1Ban").n, 5);
+  assert.equal(shift.game5.picks[0].champion, "Game5Pick");
+  assert.equal(shift.game5.bans[0].champion, "Game5Ban");
+  assert.equal(shift.later.games, 20);
+
+  const range = fearlessShift(games, "T", { filters: { minGame: 3, maxGame: 4 } });
+  assert.equal(range.game1.games, 0);
+  assert.equal(range.game2.games, 0);
+  assert.equal(range.game3.games, 5);
+  assert.equal(range.game4.games, 5);
+  assert.equal(range.game5.games, 0);
+  assert.equal(range.later.games, 10);
+});
+
 test("claim checker separates supported, contradicted and unproven", () => {
   assert.equal(checkClaim(DATA, { team: "OPP", verb: "picks", champion: "Azir", threshold: 0.25 }).verdict, "supported");
   assert.equal(checkClaim(DATA, { team: "OPP", verb: "bans", champion: "Ezreal", threshold: 0.9 }).verdict, "contradicted");

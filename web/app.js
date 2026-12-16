@@ -51,15 +51,36 @@ function fillSelect(sel, items, value) {
   if (value) sel.value = value;
 }
 
+function fillPatchSelect(id) {
+  const patches = [...new Set(GAMES.map((g) => g.patch).filter((patch) => patch != null && String(patch).trim()))]
+    .map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  $(id).innerHTML = '<option value="">All patches</option>' + patches.map((patch) => '<option value="' + esc(patch) + '">' + esc(patch) + "</option>").join("");
+}
+
+function fearlessRows(rows) {
+  if (!rows.length) return '<div class="empty">n too small</div>';
+  return rows.slice(0, 4).map((r) => '<div class="row"><span class="name">' + esc(r.champion) + '</span><span class="nums">' +
+    r.k + "/" + r.n + " · " + (r.n < 5 ? "n too small" : pct(r.rate)) + "</span></div>").join("");
+}
+
+function fearlessGame(gameNumber, result) {
+  return '<h4>Game ' + gameNumber + ' <small>(' + result.games + ' games)</small></h4><div class="split">' +
+    '<div><b>Top picks</b>' + fearlessRows(result.picks) + '</div><div><b>Top bans</b>' + fearlessRows(result.bans) + "</div></div>";
+}
+
 // ---------- Scout ----------
 function renderScout() {
   const team = $("scout-team").value;
-  const filters = { side: $("scout-side").value || null, since: $("scout-since").value || null };
+  const filters = {
+    side: $("scout-side").value || null,
+    since: $("scout-since").value || null,
+    patch: $("scout-patch").value || null,
+    includePast: $("scout-past").checked,
+  };
   $("scout-bans").innerHTML = list(championRates(GAMES, team, "ban", filters));
   $("scout-fp").innerHTML = list(championRates(GAMES, team, "firstPick", filters));
   const sh = fearlessShift(GAMES, team, { limit: 4, filters });
-  $("scout-shift").innerHTML = "<h4>Game 1 <small>(" + sh.game1.games + " games)</small></h4>" + list(sh.game1.picks, undefined, 4) +
-    "<h4>Game 2+ <small>(" + sh.later.games + " games)</small></h4>" + list(sh.later.picks, undefined, 4);
+  $("scout-shift").innerHTML = [1, 2, 3, 4, 5].map((n) => fearlessGame(n, sh["game" + n])).join("");
   const dp = draftPosition(GAMES, team, filters);
   $("scout-dp").innerHTML = dp.overall.n
     ? evRow("Takes first pick (all)", dp.overall) + evRow("…when on blue side", dp.blue) + evRow("…when on red side", dp.red) +
@@ -72,7 +93,12 @@ function renderScout() {
 // ---------- Self-scout ----------
 function renderSelf() {
   const team = $("self-team").value;
-  const filters = { side: $("self-side").value || null, since: $("self-since").value || null };
+  const filters = {
+    side: $("self-side").value || null,
+    since: $("self-since").value || null,
+    patch: $("self-patch").value || null,
+    includePast: $("self-past").checked,
+  };
   const against = bansAgainst(GAMES, team, filters);
   $("self-against").innerHTML = against.length ? against.slice(0, 8).map((r) =>
     '<div class="split">' + evRow(r.champion, r) + '<div class="nums sub">We picked it ' + r.pickedByUs.k + "/" + r.pickedByUs.n + " · we banned it " + r.bannedByUs.k + "/" + r.bannedByUs.n + "</div></div>").join("")
@@ -206,6 +232,8 @@ async function main() {
   GAMES = await loadData();
   TEAMS = teamsIn(GAMES);
   CHAMPS = championsIn(GAMES);
+  fillPatchSelect("scout-patch");
+  fillPatchSelect("self-patch");
   $("champ-list").innerHTML = CHAMPS.map((c) => '<option value="' + esc(c) + '">').join("");
 
   document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
@@ -217,7 +245,7 @@ async function main() {
   const c9 = TEAMS.find((t) => /cloud9/i.test(t.team));
   fillSelect($("scout-team"), TEAMS);
   fillSelect($("self-team"), TEAMS, c9 ? c9.team : TEAMS[0].team);
-  ["self-team", "self-side", "self-since"].forEach((id) => $(id).addEventListener("change", renderSelf));
+  ["self-team", "self-side", "self-since", "self-patch", "self-past"].forEach((id) => $(id).addEventListener("change", renderSelf));
   renderSelf();
   fillSelect($("c-team"), TEAMS);
   fillSelect($("d-us"), TEAMS, c9 ? c9.team : TEAMS[0].team);
@@ -229,7 +257,7 @@ async function main() {
     const top = [...freq].sort((a, b) => b[1] - a[1])[0];
     if (top) { $("scout-team").value = top[0]; $("d-opp").value = top[0]; }
   }
-  ["scout-team", "scout-side", "scout-since"].forEach((id) => $(id).addEventListener("change", renderScout));
+  ["scout-team", "scout-side", "scout-since", "scout-patch", "scout-past"].forEach((id) => $(id).addEventListener("change", renderScout));
   renderScout();
 
   exampleClaims();

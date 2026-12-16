@@ -23,6 +23,8 @@
       <label>Opponent <select id="scout-team"></select></label>
       <label>Side <select id="scout-side"><option value="">Both</option><option value="blue">Blue</option><option value="red">Red</option></select></label>
       <label>Since <input type="date" id="scout-since"></label>
+      <label>Patch <select id="scout-patch"><option value="">All patches</option></select></label>
+      <label><input type="checkbox" id="scout-past"> Include past players</label>
       <span class="legend"><span class="badge strong">Strong</span><span class="badge suggestive">Suggestive</span><span class="badge thin">Thin</span> grades use a 90% Wilson interval: thin samples can't look certain.</span>
     </div>
     <div class="grid3">
@@ -39,6 +41,8 @@
       <label>Us <select id="self-team"></select></label>
       <label>Our side <select id="self-side"><option value="">Both</option><option value="blue">Blue</option><option value="red">Red</option></select></label>
       <label>Since <input type="date" id="self-since"></label>
+      <label>Patch <select id="self-patch"><option value="">All patches</option></select></label>
+      <label><input type="checkbox" id="self-past"> Include past players</label>
       <span class="legend">See ourselves the way opponents see us: what they ban against us, and which of our picks they plan around.</span>
     </div>
     <p id="self-summary" class="summary"></p>
