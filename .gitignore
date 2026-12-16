@@ -6,6 +6,7 @@ stl-hackathon-2026-grid-starter/
 *.sqlite
 *.duckdb
 derived/
+site/
 node_modules/
 __pycache__/
 

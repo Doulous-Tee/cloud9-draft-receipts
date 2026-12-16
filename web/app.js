@@ -1,3 +1,4 @@
+import { DATA_SOURCES } from "./data-sources.js";
 import { FearlessSeries } from "./core/draft.js";
 import { championRates, playerPools, poolDepletion, banTargets, fearlessShift, teamsIn, championsIn, draftPosition, bansAgainst, ourPicksTargeted } from "./core/tendencies.js";
 import { checkClaim, claimText } from "./core/claims.js";
@@ -14,8 +15,7 @@ let TEAMS = [];
 let lastClaimResult = null;
 
 async function loadData() {
-  // Real GRID-derived drafts are built locally into ../derived (never committed); otherwise use the synthetic demo.
-  for (const [url, label, cls] of [["../derived/drafts.json", "GRID official data (local)", ""], ["demo/drafts.json", "SYNTHETIC demo data: fictional teams", "demo"]]) {
+  for (const [url, label, cls] of DATA_SOURCES) {
     try {
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) continue;

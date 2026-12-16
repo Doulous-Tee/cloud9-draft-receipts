@@ -6,6 +6,7 @@
   "description": "Evidence-graded LoL scouting and Fearless draft room",
   "scripts": {
     "test": "node --test tests/*.test.mjs tests/*.test.js",
+    "build:pages": "node scripts/build-pages.mjs",
     "start": "node scripts/serve.mjs 8000",
     "demo": "node scripts/make-demo.mjs > web/demo/drafts.json"
   },
