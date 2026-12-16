@@ -13,6 +13,7 @@ const files = [
   ["web/core/claims.js", "core/claims.js"],
   ["web/core/draft.js", "core/draft.js"],
   ["web/core/evidence.js", "core/evidence.js"],
+  ["web/core/live.js", "core/live.js"],
   ["web/core/recommend.js", "core/recommend.js"],
   ["web/core/report.js", "core/report.js"],
   ["web/core/tendencies.js", "core/tendencies.js"],

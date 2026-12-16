@@ -16,6 +16,7 @@ const sourceFiles = [
   "web/core/claims.js",
   "web/core/draft.js",
   "web/core/evidence.js",
+  "web/core/live.js",
   "web/core/recommend.js",
   "web/core/report.js",
   "web/core/tendencies.js",
@@ -111,6 +112,26 @@ test("does not overwrite a nonempty unmanaged Pages output directory", async () 
     await writeFile(preservedPath, "user file");
     await assert.rejects(buildPages({ sourceRoot, outputDir }), /nonempty unmanaged Pages output directory/);
     assert.equal(await readFile(preservedPath, "utf8"), "user file");
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+test("every relative import in the built Pages site resolves to a built file (regression: core/live.js was missing)", async () => {
+  const temporary = await mkdtemp(join(tmpdir(), "receipts-pages-imports-"));
+  const outputDir = join(temporary, "published");
+  try {
+    await buildPages({ sourceRoot: projectRoot, outputDir });
+    const built = new Set(await collectFiles(outputDir));
+    const missing = [];
+    for (const path of built) {
+      if (!path.endsWith(".js")) continue;
+      const source = await readFile(join(outputDir, path), "utf8");
+      for (const match of source.matchAll(/(?:import|export)\s[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/g)) {
+        const target = join(dirname(path), match[1]);
+        if (!built.has(target)) missing.push(path + " -> " + match[1]);
+      }
+    }
+    assert.deepEqual(missing, []);
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
