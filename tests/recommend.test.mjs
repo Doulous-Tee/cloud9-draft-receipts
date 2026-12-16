@@ -15,14 +15,18 @@ function game(index, {
   opponentBans = ["OurCarry"],
   ourBans = ["Rumble"],
   firstSide = opponentSide,
+  opponentNames = ROLES.map((role) => `${opponent}-${role}`),
+  date = `2026-01-${String(index).padStart(2, "0")}`,
+  patch = "16.1",
+  missingDraft = false,
 } = {}) {
   const ourSide = opponentSide === "blue" ? "red" : "blue";
-  const players = (team, picks) => picks.map((champion, i) => ({ name: `${team}-${ROLES[i]}`, role: ROLES[i], champion }));
+  const players = (team, picks, names = ROLES.map((role) => `${team}-${role}`)) => picks.map((champion, i) => ({ name: names[i], role: ROLES[i], champion }));
   const blue = opponentSide === "blue"
-    ? { team: opponent, players: players(opponent, opponentPicks) }
+    ? { team: opponent, players: players(opponent, opponentPicks, opponentNames) }
     : { team: ourTeam, players: players(ourTeam, ourPicks) };
   const red = opponentSide === "red"
-    ? { team: opponent, players: players(opponent, opponentPicks) }
+    ? { team: opponent, players: players(opponent, opponentPicks, opponentNames) }
     : { team: ourTeam, players: players(ourTeam, ourPicks) };
   const opponentSideCode = opponentSide;
   const actions = [];
@@ -40,12 +44,12 @@ function game(index, {
   return {
     seriesId: `series-${index}`,
     gameNumber,
-    date: `2026-01-${String(index).padStart(2, "0")}`,
-    patch: "16.1",
+    date,
+    patch,
     tournament: "Synthetic Cup",
     blue,
     red,
-    actions,
+    actions: missingDraft ? [] : actions,
     winner: "blue",
   };
 }
@@ -95,6 +99,52 @@ test("ban plan skips small filtered samples", () => {
   assert.deepEqual(plan.banPlan, []);
 });
 
+test("all prep items share the filtered opponent sample across lineup and past-player scopes", () => {
+  const games = [
+    ...Array.from({ length: 2 }, (_, i) => game(i + 1, {
+      date: `2026-01-0${i + 2}`,
+      opponentNames: ROLES.map((role) => `OPP-old-${role}`),
+    })),
+    ...Array.from({ length: 4 }, (_, i) => game(i + 3, {
+      date: `2026-01-0${i + 4}`,
+      missingDraft: i === 0,
+    })),
+    game(7, { date: "2026-01-08", patch: "16.2" }),
+    game(8, { date: "2026-01-09", opponentSide: "red" }),
+  ];
+  const filters = { side: "blue", patch: "16.1", since: "2026-01-02" };
+  const assertSharedSample = (plan) => {
+    const rows = [...plan.banPlan, ...plan.protectPlan, ...plan.poolPressure, ...plan.fearlessNote];
+    for (const row of rows) assert.equal(row.n, plan.sample.n, row.reason);
+    for (const row of plan.poolPressure) for (const candidate of row.candidates) assert.equal(candidate.n, plan.sample.n);
+    for (const row of plan.fearlessNote) for (const pick of row.picks) assert.equal(pick.n, plan.sample.n);
+    assert.equal(plan.firstPickNote.n, plan.sample.n);
+  };
+
+  const currentLineup = recommendations(games, "OUR", "OPP", filters);
+  assert.equal(currentLineup.sample.n, 4);
+  assert.match(currentLineup.sample.scope, /current lineup/);
+  assertSharedSample(currentLineup);
+
+  const includingPast = recommendations(games, "OUR", "OPP", { ...filters, includePast: true });
+  assert.equal(includingPast.sample.n, 6);
+  assert.match(includingPast.sample.scope, /past players/);
+  assertSharedSample(includingPast);
+  assert.equal(includingPast.poolPressure.find((row) => row.player === "OPP-top").appearanceEvidence.n, 4);
+  assert.equal(includingPast.poolPressure.find((row) => row.player === "OPP-old-top").appearanceEvidence.n, 2);
+  assert.equal(includingPast.firstPickNote.orderSubsetEvidence.n, 5);
+});
+
+test("an incomplete current roster produces an empty shared sample", () => {
+  const incomplete = game(1);
+  incomplete.blue.players = incomplete.blue.players.slice(0, 4);
+  const plan = recommendations([incomplete], "OUR", "OPP");
+
+  assert.equal(plan.sample.n, 0);
+  assert.deepEqual(plan.banPlan, []);
+  assert.deepEqual(plan.poolPressure, []);
+});
+
 test("protection, role pool pressure, draft position, and Fearless notes retain evidence", () => {
   const games = rankingGames();
   games.push(...Array.from({ length: 4 }, (_, i) => game(11 + i, { gameNumber: 3, firstSide: "red" })));
@@ -108,6 +158,9 @@ test("protection, role pool pressure, draft position, and Fearless notes retain 
 
   const top = plan.poolPressure.find((row) => row.role === "top");
   assert.equal(top.thin, true);
+  assert.match(top.reason, /Pool looks thin: banning Rumble and TopAlt removes 100%/);
+  assert.doesNotMatch(top.reason, /proof they cannot play alternatives/);
+  assert.equal(top.appearanceEvidence.n, 19);
   assert.deepEqual(top.candidates.map((row) => row.champion), ["Rumble", "TopAlt"]);
   assertEvidenceItem(top);
   for (const candidate of top.candidates) assertEvidenceItem(candidate);
@@ -121,12 +174,26 @@ test("protection, role pool pressure, draft position, and Fearless notes retain 
   const game3 = plan.fearlessNote.find((row) => row.gameNumber === 3);
   const game4 = plan.fearlessNote.find((row) => row.gameNumber === 4);
   assert.match(game3.reason, /n too small/);
-  assert.equal(game3.n, 4);
-  assert.equal(game4.n, 5);
-  assert.match(game4.reason, /observed late-game picks/);
+  assert.equal(game3.gameEvidence.n, 4);
+  assert.equal(game4.gameEvidence.n, 5);
+  assert.equal(game3.n, plan.sample.n);
+  assert.match(game4.reason, /Game 4/);
+  assert.doesNotMatch(game4.reason, /not a guarantee of champion availability/);
   assertEvidenceItem(game3);
   assertEvidenceItem(game4);
   for (const pick of [...game3.picks, ...game4.picks]) assertEvidenceItem(pick);
+});
+
+test("player pool wording distinguishes a deep pool using the player's appearances", () => {
+  const games = Array.from({ length: 10 }, (_, i) => game(i + 1, {
+    opponentPicks: [`Top${String.fromCharCode(65 + i % 5)}`, "Sejuani", "Azir", "Jinx", "Rell"],
+  }));
+  const plan = recommendations(games, "OUR", "OPP");
+  const top = plan.poolPressure.find((row) => row.role === "top");
+
+  assert.equal(top.appearanceEvidence.n, 10);
+  assert.match(top.reason, /Pool looks deep; no single ban removes much/);
+  assert.match(top.reason, /4 of 10 appearances/);
 });
 
 test("protect plan falls back to general opponent bans when head-to-head n is below five", () => {

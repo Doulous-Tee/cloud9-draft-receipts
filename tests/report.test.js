@@ -64,11 +64,15 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
   const plan = {
     ourTeam: "Our *Team*",
     opponent: "Opp | Team",
+    sample: { n: 10, scope: "with Opp's current lineup" },
     banPlan: [{ champion: "Rumble", reason: "They picked Rumble in 7 of 10 games.", ...ev }],
     protectPlan: [{
       champion: "Azir",
       reason: "Opponents banned Azir against us.",
+      scope: "head-to-head",
       ...ev,
+      banEvidence: { k: 7, n: 8, low: 0.6, high: 0.95, grade: "suggestive" },
+      sampleBanEvidence: { k: 6, n: 7, low: 0.5, high: 0.9, grade: "suggestive" },
       picked: { k: 8, n: 10, low: 0.5, high: 0.9, grade: "strong" },
     }],
     poolPressure: [{
@@ -76,9 +80,10 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
       player: "Player [One]",
       reason: "The top two picks accounted for 9 of 10 games.",
       ...ev,
-      candidates: [{ reason: "Consider banning Azir.", k: 6, n: 10, low: 0.3, high: 0.8, grade: "suggestive" }],
+      appearanceEvidence: { k: 9, n: 10, low: 0.7, high: 0.95, grade: "strong" },
+      candidates: [{ reason: "Consider banning Azir.", k: 6, n: 10, low: 0.3, high: 0.8, grade: "suggestive", appearanceEvidence: { k: 6, n: 7, low: 0.3, high: 0.8, grade: "suggestive" } }],
     }],
-    firstPickNote: { reason: "They drafted first on blue.", ...ev, sideBreakdown: {
+    firstPickNote: { reason: "They drafted first on blue.", ...ev, knownOrderEvidence: { k: 8, n: 10, low: 0.6, high: 0.9, grade: "strong" }, orderSubsetEvidence: { k: 7, n: 8, low: 0.5, high: 0.9, grade: "strong" }, sideBreakdown: {
       blue: ev, red: ev,
       blueGames: { k: 6, n: 10, low: 0.3, high: 0.8, grade: "suggestive" },
       redGames: { k: 4, n: 10, low: 0.2, high: 0.7, grade: "thin" },
@@ -87,7 +92,8 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
       gameNumber: 3,
       reason: "Game 3 n too small; observed late-game picks.",
       ...ev,
-      picks: [{ reason: "Observed Rumble in Game 3.", ...ev }],
+      gameEvidence: { k: 3, n: 4, low: 0.2, high: 0.8, grade: "thin" },
+      picks: [{ reason: "Observed Rumble in Game 3.", ...ev, gameEvidence: { k: 3, n: 4, low: 0.2, high: 0.8, grade: "thin" } }],
     }],
   };
 
@@ -97,6 +103,11 @@ test("includes an escaped recommendations plan with evidence in the Markdown exp
   assert.match(report, /Our \\\*Team\\\*/);
   assert.match(report, /Opp \\\| Team/);
   assert.match(report, /They picked Rumble in 7 of 10 games/);
+  assert.match(report, /\*\*Shared sample:\*\* 10 games with Opp\'s current lineup/);
+  assert.match(report, /Head-to-head ban evidence games:\*\* 7\/8/);
+  assert.match(report, /Player appearances games:\*\* 9\/10/);
+  assert.match(report, /Game-number pick evidence games:\*\* 3\/4/);
+  assert.equal((report.match(/Pool caveat: observed picks, not proof he can\'t play others\./g) || []).length, 1);
   assert.match(report, /\*\*90% Wilson interval:\*\* 45–88%/);
   assert.match(report, /\*\*Evidence grade:\*\* Suggestive/);
   assert.match(report, /Player \\\[One\\\]/);

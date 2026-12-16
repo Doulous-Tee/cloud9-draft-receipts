@@ -36,6 +36,7 @@ function formatRecommendationPlan(plan) {
     "",
     `**Our team:** ${markdownText(plan.ourTeam)}  `,
     `**Opponent:** ${markdownText(plan.opponent)}`,
+    ...(plan.sample ? [`**Shared sample:** ${plan.sample.n} games ${markdownText(plan.sample.scope)}`] : []),
     "",
     "### Ban plan",
     "",
@@ -48,24 +49,31 @@ function formatRecommendationPlan(plan) {
   if (plan.protectPlan.length) {
     for (const row of plan.protectPlan) {
       lines.push(...planItem(row, "Ban evidence"));
+      lines.push(...evidenceLines(row.banEvidence, row.scope === "head-to-head" ? "Head-to-head ban evidence" : "Historical opponent-ban evidence"));
+      lines.push(...evidenceLines(row.sampleBanEvidence, "Bans in selected opponent sample"));
       lines.push(...evidenceLines(row.picked, "Our pick evidence"), "");
     }
   } else lines.push("No recorded opponent bans against our picked champions.", "");
 
   lines.push("### Opponent pool pressure", "");
   if (plan.poolPressure.length) {
+    lines.push("Pool caveat: observed picks, not proof he can't play others.", "");
     for (const row of plan.poolPressure) {
       lines.push(`- **${markdownText(row.role || "Unknown role")} · ${markdownText(row.player)}:** ${markdownText(row.reason)}`);
       lines.push(...evidenceLines(row), "");
+      lines.push(...evidenceLines(row.appearanceEvidence, "Player appearances"));
       for (const candidate of row.candidates) {
         lines.push(`  - ${markdownText(candidate.reason)}`);
-        lines.push(...evidenceLines(candidate, "Pick evidence"));
+        lines.push(...evidenceLines(candidate, "Shared-sample pick evidence"));
+        lines.push(...evidenceLines(candidate.appearanceEvidence, "Player pick evidence"));
       }
       lines.push("");
     }
   } else lines.push("No player-pool records.", "");
 
   lines.push("### Draft position", "", ...planItem(plan.firstPickNote), "");
+  lines.push(...evidenceLines(plan.firstPickNote.knownOrderEvidence, "Known-order games in shared sample"));
+  lines.push(...evidenceLines(plan.firstPickNote.orderSubsetEvidence, "First-pick rate among known-order games"));
   if (plan.firstPickNote.sideBreakdown) {
     lines.push("- Side first-pick evidence:");
     lines.push(...evidenceLines(plan.firstPickNote.sideBreakdown.overallFirstPick, "Overall first pick"));
@@ -80,9 +88,11 @@ function formatRecommendationPlan(plan) {
     for (const row of plan.fearlessNote) {
       lines.push(`- **Game ${row.gameNumber}:** ${markdownText(row.reason)}`);
       lines.push(...evidenceLines(row));
+      lines.push(...evidenceLines(row.gameEvidence, "Game-number pick evidence"));
       for (const pick of row.picks) {
         lines.push(`  - ${markdownText(pick.reason)}`);
-        lines.push(...evidenceLines(pick, "Pick evidence"));
+        lines.push(...evidenceLines(pick, "Shared-sample pick evidence"));
+        lines.push(...evidenceLines(pick.gameEvidence, "Game-number pick evidence"));
       }
       lines.push("");
     }

@@ -81,7 +81,15 @@ function recommendationEvidence(label, ev) {
 function recommendationExtras(item) {
   const rows = [];
   if (item.picked) rows.push(recommendationEvidence("Our pick rate", item.picked));
-  if (item.candidates) rows.push(...item.candidates.map((candidate) => recommendationEvidence(candidate.reason, candidate)));
+  if (item.banEvidence) rows.push(recommendationEvidence(item.scope === "head-to-head" ? "Head-to-head ban evidence" : "Historical opponent-ban evidence", item.banEvidence));
+  if (item.sampleBanEvidence) rows.push(recommendationEvidence("Bans in selected opponent sample", item.sampleBanEvidence));
+  if (item.candidates) rows.push(...item.candidates.flatMap((candidate) => [
+    recommendationEvidence("Shared sample · " + candidate.champion, candidate),
+    recommendationEvidence("Player picks · " + candidate.champion, candidate.appearanceEvidence || candidate),
+  ]));
+  if (item.appearanceEvidence) rows.push(recommendationEvidence("Player appearances", item.appearanceEvidence));
+  if (item.knownOrderEvidence) rows.push(recommendationEvidence("Known-order games in shared sample", item.knownOrderEvidence));
+  if (item.orderSubsetEvidence) rows.push(recommendationEvidence("First-pick rate among known-order games", item.orderSubsetEvidence));
   if (item.sideBreakdown) {
     rows.push(recommendationEvidence("Drafted first overall", item.sideBreakdown.overallFirstPick));
     rows.push(recommendationEvidence("Drafted first on blue", item.sideBreakdown.blue));
@@ -89,18 +97,20 @@ function recommendationExtras(item) {
     rows.push(recommendationEvidence("Blue-side games among known-order records", item.sideBreakdown.blueGames));
     rows.push(recommendationEvidence("Red-side games among known-order records", item.sideBreakdown.redGames));
   }
-  if (item.picks) rows.push(...item.picks.map((pick) => recommendationEvidence(pick.reason, pick)));
+  if (item.gameEvidence) rows.push(recommendationEvidence("Relevant game-number picks", item.gameEvidence));
+  if (item.picks) rows.push(...item.picks.map((pick) => recommendationEvidence("Game " + item.gameNumber + " pick evidence", pick.gameEvidence || pick)));
+  if (item.availabilityNote) rows.push('<div class="recommendation-evidence">' + esc(item.availabilityNote) + "</div>");
   return rows.join("");
 }
 
 function recommendationItem(item) {
-  const label = item.player ? esc((item.role || "Unknown role") + " · " + item.player + ": ") : "";
+  const label = item.player ? esc(item.player + " (" + (item.role || "unknown role") + "): ") : "";
   return '<li><details><summary>' + label + esc(item.reason) + ' <span class="recommendation-count">' + item.k + "/" + item.n + " · " +
     esc(GRADE[item.grade] || "Unknown") + '</span></summary>' + recommendationEvidence("Evidence", item) + recommendationExtras(item) + "</details></li>";
 }
 
-function recommendationSection(title, rows, emptyText) {
-  return '<section class="recommendation-section"><h4>' + esc(title) + "</h4>" + (rows.length
+function recommendationSection(title, rows, emptyText, intro = "") {
+  return '<section class="recommendation-section"><h4>' + esc(title) + "</h4>" + intro + (rows.length
     ? '<ul class="recommendation-list">' + rows.map(recommendationItem).join("") + "</ul>"
     : '<div class="empty">' + esc(emptyText) + "</div>") + "</section>";
 }
@@ -110,11 +120,17 @@ function renderRecommendationPlan(plan, ourTeam, opponent) {
   const fearless = plan.fearlessNote.length
     ? '<ul class="recommendation-list">' + plan.fearlessNote.map(recommendationItem).join("") + "</ul>"
     : '<div class="empty">No recorded Game 3–5 picks.</div>';
-  return '<div class="card recommendation-card"><div class="recommendation-heading"><h3>Prep plan vs ' + esc(opponent || "(choose an opponent)") +
-    '</h3><span>Our team: ' + esc(ourTeam || "(choose a team)") + '</span></div><div class="recommendation-grid">' +
+  const scope = plan.sample?.scope || "no selected opponent games";
+  const sampleSize = plan.sample?.n ?? 0;
+  const scopeText = scope.startsWith("including ") ? scope : "with " + scope;
+  const poolCaveat = plan.poolPressure.length
+    ? '<details class="recommendation-caveat"><summary>About player-pool evidence</summary><p>Observed picks, not proof he can\'t play others.</p></details>'
+    : "";
+  return '<div class="card recommendation-card"><div class="recommendation-heading"><div><h3>Prep plan vs ' + esc(opponent || "(choose an opponent)") +
+    '</h3><span>Based on ' + sampleSize + " games " + esc(scopeText) + '</span></div><span>Our team: ' + esc(ourTeam || "(choose a team)") + '</span></div><div class="recommendation-grid">' +
     recommendationSection("Ban plan", plan.banPlan, "No qualifying pick-rate evidence (at least five games required).") +
     recommendationSection("Protect our picks", plan.protectPlan, "No recorded bans against our picked champions.") +
-    recommendationSection("Opponent pool pressure", plan.poolPressure, "No player-pool records.") +
+    recommendationSection("Opponent pool pressure", plan.poolPressure, "No player-pool records.", poolCaveat) +
     '<section class="recommendation-section"><h4>Draft position</h4><ul class="recommendation-list">' + firstPick + "</ul></section>" +
     '<section class="recommendation-section"><h4>Fearless · Games 3–5</h4>' + fearless + "</section></div></div>";
 }

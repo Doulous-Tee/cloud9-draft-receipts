@@ -189,11 +189,14 @@ footer { padding: var(--space-5) clamp(16px, 3vw, 36px) var(--space-6); color: v
 .recommendation-heading h3 { margin: 0; color: var(--text); font-size: 18px; letter-spacing: -.01em; text-transform: none; }
 .recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); }
 .recommendation-section h4 { margin: 0 0 var(--space-2); color: var(--sky); }
-.recommendation-list { margin: 0; padding-left: 20px; }
+.recommendation-list { margin: 0; padding: 0; list-style: none; }
 .recommendation-list li { padding: var(--space-1) 0; }
 .recommendation-list details summary { cursor: pointer; }
 .recommendation-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .recommendation-evidence { padding: var(--space-1) 0 0 var(--space-2); color: var(--muted); font-size: 12px; }
+.recommendation-caveat { margin-bottom: var(--space-2); color: var(--muted); font-size: 12px; }
+.recommendation-caveat summary { cursor: pointer; }
+.recommendation-caveat p { margin: var(--space-1) 0 0; }
 .insight-tile { min-height: 126px; margin: 0; background: linear-gradient(145deg, #17263a, #131e30); }
 .insight-tile h3 { margin-bottom: var(--space-3); }
 .insight-value { min-height: 30px; font-size: 17px; font-weight: 750; }

@@ -98,7 +98,7 @@ function latestRoleByPlayer(games, team) {
   return latest;
 }
 
-function scoutingGamesOf(games, team, filters = {}) {
+export function scoutingGamesOf(games, team, filters = {}) {
   const pool = gamesOf(games, team, filters);
   if (filters.includePast) return pool;
   const roster = currentRoster(games, team);

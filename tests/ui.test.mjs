@@ -36,6 +36,7 @@ test("Fearless shift renders games 1-5 and guards percentages by each row's samp
 test("Scout exposes the Our team prep plan with expandable evidence and report integration", async () => {
   const html = await readFile(resolve(projectRoot, "web/index.html"), "utf8");
   const app = await readFile(resolve(projectRoot, "web/app.js"), "utf8");
+  const style = await readFile(resolve(projectRoot, "web/style.css"), "utf8");
 
   assert.match(html, /id="scout-our-team"/);
   assert.match(html, /id="scout-plan"/);
@@ -45,6 +46,11 @@ test("Scout exposes the Our team prep plan with expandable evidence and report i
   assert.match(app, /90% Wilson/);
   assert.match(app, /formatClaimReport\(lastClaimResult, reportPlan\)/);
   assert.match(app, /recommendations\(GAMES, ourTeam, opponent, scoutFilters\(\)\)/);
+  assert.ok(html.indexOf('id="scout-insights"') < html.indexOf('id="scout-plan"'));
+  assert.match(app, /Based on ' \+ sampleSize \+ " games "/);
+  assert.match(app, /<details class="recommendation-caveat">/);
+  assert.equal((app.match(/Observed picks, not proof he can\\'t play others\./g) || []).length, 1);
+  assert.match(style, /\.recommendation-list\s*\{[^}]*list-style:\s*none/);
 });
 
 test("draft board keeps five slots per phase in standard order when red drafts first", () => {
