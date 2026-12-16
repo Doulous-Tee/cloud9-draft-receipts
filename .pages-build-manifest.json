@@ -1,0 +1,18 @@
+{
+  "owner": "receipts-pages-build-v1",
+  "files": [
+    "index.html",
+    "app.js",
+    "style.css",
+    "ui.js",
+    "core/claims.js",
+    "core/draft.js",
+    "core/evidence.js",
+    "core/live.js",
+    "core/recommend.js",
+    "core/report.js",
+    "core/tendencies.js",
+    "demo/drafts.json",
+    "data-sources.js"
+  ]
+}
