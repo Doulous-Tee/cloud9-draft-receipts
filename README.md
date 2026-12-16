@@ -52,7 +52,7 @@ The app uses `../derived/drafts.json` when it exists. It skips the 28 games the 
 
 ## Tests
 
-`npm test` runs 48 tests, all passing as of commit `04baad9`. The Python pipeline tests are separate (4 tests).
+`npm test` runs 49 tests, all passing as of commit `e33d545`. The Python pipeline tests are separate (4 tests).
 
 ## Real findings
 

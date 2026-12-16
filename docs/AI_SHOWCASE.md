@@ -32,6 +32,7 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 | 7 | `f985c20` | Regression fix with regression tests | 43 passed |
 | 8 | `f55f93c` | Live draft help: Next up panel in the Fearless draft room | 47 passed |
 | Review fix (Grok Bot) | `04baad9` | Session 8 counts limited to the same draft position; deny-pick labels | 48 passed |
+| Review fix (Grok Bot) | `e33d545` | Pages build was missing `core/live.js`; import-resolution test | 49 passed |
 
 ### Session 1: claim checker Markdown report (`038f181`, Dec 15, 2026)
 
@@ -85,10 +86,11 @@ Test counts are for `npm test` (Node's built-in test runner). I re-ran the suite
 - **Built by Junie:** `web/core/live.js` with `liveSuggestions()`, and a **Next up** panel in the Fearless draft room. After every ban, pick or undo it shows whose turn is next, what the opponent did in the same draft phase in past games (k/n, grade, receipts), and our options from the prep plan, leaving out champions that are banned, picked or Fearless-locked. Junie also changed `tests/recommend.test.mjs` to find the `esc` and `GRADE` lines by name instead of by line number (the same two lines; no assertion changed). 47 tests passed.
 - **Review:** a separate script recounted the opponent's k/n for nine draft states on the real data (Cloud9 Kia vs Team Liquid Alienware and vs FlyQuest, Game 1 opening bans, mid-draft picks, closing bans, Game 3 of a Fearless series, and a single-patch filter). Every count matched, no unavailable champion appeared, and the "Too few games" flag appeared exactly when n < 5. The review also found that the counts mixed games where the opponent drafted first with games where it drafted second. That matters: Team Liquid Alienware banned Varus in its opening bans in 14 of 22 games as the second drafter but 5 of 33 as the first drafter.
 - **Fixed by Grok Bot (`04baad9`):** the panel now counts only games where the opponent held the same draft position as in the current draft, and says so in its heading. Our pick options that come from the opponent's champion pools are labelled "Deny pick vs (player)". A regression test was added (48 tests).
+- **Fixed by Grok Bot (`e33d545`):** after redeploying, the public demo returned 404 for `core/live.js`, because the Pages build copies a fixed file list that session 8 did not update, so the demo page could not load. The file was added to the build, and a new test checks that every import in the built site points at a built file (49 tests).
 - **Screenshot:** ![Junie session 8: live draft help](junie/junie-session-8.png)
 
 ## What this shows, and what it doesn't
 
-- Junie sessions added features and tests, and the suite grew from 12 to 47 passing tests (48 after the session 8 review fix).
+- Junie sessions added features and tests, and the suite grew from 12 to 47 passing tests (49 after the session 8 review fixes).
 - Junie output was not accepted on test results alone. Session 6 shows why: its tests passed while the screen showed a wrong, empty section. Checking the real screen, then asking for a fix with regression tests, is what caught and closed it.
 - The screenshots show each session's summary and changed-file list. They don't show the full prompts or every edit, so the per-session descriptions above are based on the commit diffs.

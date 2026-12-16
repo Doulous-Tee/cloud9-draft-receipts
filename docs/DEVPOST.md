@@ -21,7 +21,7 @@ From the official data, 2026: "Sentinels ban Nocturne in at least 50% of games" 
 
 The app is plain JavaScript with no dependencies. A Python pipeline turns the GRID feeds into one local draft file, checks each draft and infers player roles, which GRID doesn't label. The licensed data stays local; the public demo uses only synthetic data.
 
-The MVP, the GRID pipeline and the Self-scout tab were written by Grok Bot, an AI assistant run by Cliff. Eight Junie sessions in WebStorm 2026.3.1 then added the Markdown report, the synthetic-only Pages build, the current-roster default and game-by-game Fearless view, the prep plan, the visual redesign, a prep plan cleanup, a regression fix and the live Next up panel in the draft room. The Node test suite grew from 12 to 47 passing tests over those sessions (48 after a review fix).
+The MVP, the GRID pipeline and the Self-scout tab were written by Grok Bot, an AI assistant run by Cliff. Eight Junie sessions in WebStorm 2026.3.1 then added the Markdown report, the synthetic-only Pages build, the current-roster default and game-by-game Fearless view, the prep plan, the visual redesign, a prep plan cleanup, a regression fix and the live Next up panel in the draft room. The Node test suite grew from 12 to 47 passing tests over those sessions (49 after two review fixes).
 
 ## Challenges
 
