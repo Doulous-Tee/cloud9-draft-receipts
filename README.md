@@ -1,85 +1,104 @@
-# Receipts: Fearless Draft Scout
+# Draft Receipts
 
-**Check the scouting claim before you draft around it.**
+**Scouting claims, checked against real games.**
 
-A coaching tool for pro League of Legends staff (built for the Cloud9 × JetBrains *Sky's The Limit* 2026 hackathon, Category 2: Macro Scouting & Draft Management).
+Draft Receipts is a draft-scouting tool for pro League of Legends coaches and analysts who are preparing for a series. It was built for the Cloud9 × JetBrains *Sky's The Limit* 2026 hackathon ([cloud9.devpost.com](https://cloud9.devpost.com/)), Category 2.
 
-Scouting reports are full of claims like "they always ban Taliyah" or "their mid lives on Azir". Most tools print a bare percentage, so 4 games out of 5 looks just like 40 out of 50. Receipts puts the evidence next to every number and tells you when a tendency isn't proven yet.
+Scouting reports are full of claims like "they always ban Taliyah" or "their mid lives on Azir". A bare percentage hides how much evidence is behind it: 4 games out of 5 looks like 40 out of 50. Draft Receipts puts the sample size, a 90% Wilson interval and an evidence grade next to every number, and it says when a tendency isn't proven.
+
+## Who it's for
+
+Coaching staff and analysts preparing a draft against a specific opponent: what to ban, which of our own picks opponents tend to take away, which enemy players rely on a small champion pool, and how the opponent drafts in later Fearless games.
 
 ## Features
 
 | Tab | What it does |
 |---|---|
-| **Scout** | Opponent bans, first picks, player champion pools and the **Fearless shift** (Games 1–5 shown separately, with picks and bans). Standard tendency rows show k/n, a 90% Wilson confidence band and a grade: **Strong**, **Suggestive** or **Thin**. Fearless rates show `n too small` instead of percentages below five observations. Filter by side, date and patch; player pools default to the latest player per role, with an option to include past players. |
-| **Self-scout** | Our own tendencies as opponents see them: champions opponents **ban against us** (with how often we picked or banned each ourselves), our most-played picks and how often opponents ban them, our bans, our draft-order choices and our player pools. Filter by side, date and patch; the default roster uses the latest player per role, with an option to include past players. |
-| **Claim checker** | Build a claim as a sentence (*team · bans/picks/first-picks · champion · at least X% · side · from game N*). The verdict is **Supported** (even the cautious estimate clears X), **Contradicted** (even the generous estimate falls short), **Not proven** or **No record**, followed by the full receipts table of every qualifying game. |
-| **Fearless draft room** | A pro draft-order simulator (10 bans and 10 picks per game, with side and first pick set separately per the 2026 First Selection rule) for Bo1/Bo3/Bo5. Every champion picked earlier in the series is locked for both teams. Bans don't lock. An optional switch re-opens all champions in the deciding game. As the draft moves, the side panels update the opponent's **ban targets** (their most relied-on champions still available, ranked by the cautious estimate) and **pool depletion** (how much of each player's history is now locked out, and what comfort picks they have left). |
+| **Scout** | Pick **Our team** and an **Opponent**. The **Prep plan** gives: a ban plan (the opponent's most-picked champions, ranked by the cautious Wilson estimate), **Protect our picks** (our picks that opponents ban against us, with how often this opponent did), opponent pool pressure, a draft-position note and Fearless notes for Games 3–5. Below it are headline tiles, the opponent's bans, first picks, draft-order choices, the Fearless shift (Games 1–5 separately) and player champion pools. |
+| **Self-scout** | Our own tendencies as opponents see them: champions opponents **ban against us** (with how often we picked or banned each ourselves), our picks and how often opponents ban them, our bans, our draft-order choices and our player pools. |
+| **Claim checker** | Build a claim as a sentence (*team · bans/picks/first-picks/takes first pick · champion · at least X% · side · game*). The verdict is **Supported**, **Contradicted**, **Not proven** or **No record**, followed by the receipts table of every qualifying game. **Download Markdown report** saves the verdict, the evidence and the current Scout prep plan as `claim-report.md`. |
+| **Fearless draft room** | A pro draft-order simulator (20 actions per game, with side and first pick set separately under the 2026 First Selection rule) for Bo1, Bo3 and Bo5, shown on a blue/red draft board with a searchable champion picker. Champions picked earlier in the series are locked for both teams; bans don't lock. Side panels show the opponent's ban targets and how much of each player's champion history is locked out. |
 
-Screenshots: `docs/screens/`.
+Scout and Self-scout can filter by side, date and patch. By default they use games with the team's current lineup; **Include past players** uses the full history. See [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) for the rules and thresholds.
 
-## Run it
+## Run it locally
 
-Requires Node.js 18+ only. There are no dependencies to install.
+Requires Node.js 18+. There are no dependencies to install.
 
 ```bash
-node scripts/serve.mjs 8000      # then open http://localhost:8000/web/
-npm test                          # unit tests (node --test)
-python3 -m unittest tests/test_pipeline.py   # pipeline tests (synthetic fixtures, needs zstandard)
-npm run build:pages               # creates a synthetic-only static site in site/
+npm start        # serves on http://localhost:8000/web/ (same as: node scripts/serve.mjs 8000)
+npm test         # unit tests (node --test)
 ```
 
-Out of the box the app loads **synthetic demo data** (fictional teams, generated by `scripts/make-demo.mjs`), so anyone can try it. The header always says which dataset is loaded.
+Without local GRID data, the app loads **synthetic demo data** (72 games, fictional teams, generated by `scripts/make-demo.mjs`). The header always says which dataset is loaded.
 
-### Deploying a synthetic-only GitHub Pages demo
+### Using your own copy of the GRID data
 
-Run `npm run build:pages` and publish the generated `site/` directory with GitHub Pages (for example, as the artifact in a GitHub Actions Pages workflow). The build bundles only the web app and `web/demo/drafts.json`, forces the synthetic dataset even if local derived data exists, and uses relative asset and module paths so it works at a repository subpath. The published header identifies the source as **SYNTHETIC demo data**.
-
-### Using the official GRID data
-
-The official hackathon data (`cloud9esports/stl-hackathon-2026-grid-starter`) is licensed to registered hackathon participants only, and it must not be redistributed. **It is never committed to this repository and never bundled with the app.** Clone it next to this project and build the local draft file:
+The official hackathon data (`cloud9esports/stl-hackathon-2026-grid-starter`) is licensed to registered hackathon participants only and must not be redistributed. **It is never committed to this repository and never bundled with the app.** Clone it next to this project and build the local draft file:
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../stl-hackathon-2026-grid-starter
 (cd ../stl-hackathon-2026-grid-starter && git sparse-checkout set lol meta)
 pip install zstandard            # only needed on Python < 3.14
 python3 pipeline/build_drafts.py  # writes derived/drafts.json (git-ignored)
+python3 -m unittest tests/test_pipeline.py   # pipeline tests (synthetic fixtures)
 ```
 
-The app prefers `derived/drafts.json` when it exists, and the header shows which dataset is loaded. Roles are inferred because GRID doesn't label them (see `METHODOLOGY.md`).
+The app uses `../derived/drafts.json` when it exists. It skips the 28 games the pipeline flagged (incomplete drafts, or 6 players listed on one side), which leaves 1,669 games.
 
-## How the evidence works
+### Public demo: synthetic data only
 
-- **Wilson score interval (90%)** for every rate (`web/core/evidence.js`). Unlike a plain percentage it stays honest with small samples: 4/4 gives a band of roughly 60–100%, not "100%".
-- **Grades:** Strong = at least 8 games and a lower bound of 40% or more. Suggestive = at least 4 games and a lower bound of 15% or more. Thin = everything else.
-- **Verdicts:** Supported if the lower bound is at or above the claimed rate, Contradicted if the upper bound is below it, and Not proven otherwise.
-- **Ban targets** are ranked by the lower bound, so a 3-game fluke can't outrank a 30-game habit.
-- The tool never invents win-rate deltas. It reports what the record shows and how sure we can be.
+`npm run build:pages` creates a static site in `site/` (git-ignored) for GitHub Pages. The build copies only the web app and `web/demo/drafts.json`, and the built page always loads the synthetic dataset, even if local derived data exists. `tests/pages.test.js` checks that no `derived` data ends up in the output.
+
+## Tests
+
+`npm test` runs 43 tests, all passing as of commit `f985c20`. The Python pipeline tests are separate (4 tests).
+
+## Real findings
+
+These come from the local GRID data (flagged games excluded). Each line names the script that printed it. Findings scripts print aggregates only.
+
+From `node scripts/example-claims.mjs` (Claim checker; counts all of the team's games):
+
+- "Sentinels bans Nocturne in at least 50% of games since 2026-01-01": SUPPORTED. 28/43 games (65%, 90% CI 53-76%).
+- "Cloud9 Kia takes first pick in at least 50% of games on red side since 2026-01-01": SUPPORTED. 31/44 games (70%, 90% CI 58-80%).
+- "Cloud9 Kia takes first pick in at least 50% of games on blue side since 2026-01-01": CONTRADICTED. 11/34 games (32%, 90% CI 21-46%).
+- "Cloud9 Kia first-picks (when drafting first) Ezreal in at least 30% of games since 2026-01-01": CONTRADICTED. 5/42 games (12%, 90% CI 6-23%).
+- "FlyQuest bans Varus in at least 50% of games since 2026-01-01": NOT PROVEN. 17/45 games (38%, 90% CI 27-50%).
+
+From `node scripts/findings.mjs` (Cloud9 Kia, all 141 unflagged games, 2025-01-25 to 2026-10-03):
+
+- banned AGAINST Cloud9 Kia: Ziggs 40/141, Gwen 36/141, Bard 34/141, Yone 27/141, Varus 24/141, Cassiopeia 24/141
+
+Since session 3, `findings.mjs` uses the current-lineup default for the team's own tendencies, so its Cloud9 ban and pick rows cover 32 games, not 141. The "banned AGAINST" line above counts all 141 games.
+
+From `node scripts/scan.mjs` (2026, league-wide):
+
+- LCS 2026 games 208 red drafts first 139/208
+- LEC 2026 games 231 red drafts first 95/231
 
 ## Code layout
 
 ```
-web/core/draft.js        Fearless series + pro draft order rules engine
+web/core/draft.js        Fearless series and pro draft order rules engine
 web/core/evidence.js     Wilson intervals, grades, evidence bundles
-web/core/tendencies.js   bans / picks / first picks / pools / depletion / ban targets / fearless shift / bans against us
+web/core/tendencies.js   bans / picks / first picks / pools / depletion / ban targets / Fearless shift / bans against us / current roster
 web/core/claims.js       claim checker and verdicts
-web/app.js, index.html   UI (vanilla ES modules, no build step)
+web/core/recommend.js    Scout prep plan
+web/core/report.js       Markdown report export
+web/app.js, ui.js        UI (vanilla ES modules, no build step)
+pipeline/build_drafts.py GRID pipeline with checks and role inference
+scripts/build-pages.mjs  synthetic-only static build
 scripts/make-demo.mjs    deterministic synthetic demo data
-scripts/serve.mjs        tiny static server
-scripts/cdp-shot.mjs     headless-Chrome screenshot / smoke-test helper
-tests/                   node --test unit tests
+scripts/serve.mjs        small static server
+tests/                   node --test unit tests and Python pipeline tests
 ```
 
-## AI assistance and tools (disclosure)
+The screenshots in `docs/screens/` were taken on Dec 15, 2026, before the Draft Receipts redesign and the prep plan, so they show an earlier version of the UI.
 
-This project was built by **Cliff Tomkulak** with substantial help from an AI coding assistant (Grok Bot), which wrote most of the code under Cliff's direction. The concept (test scouting claims against the record instead of trusting them) comes from Cliff's habit of checking claims against primary sources. JetBrains tools used are listed in the Devpost submission and in `AI_SHOWCASE.md`, limited to what was actually used.
+## AI assistance and tools
 
-## Project status
-
-- [x] Fearless draft engine, evidence statistics, tendencies, claim checker (tested)
-- [x] Web UI with synthetic demo data
-- [x] GRID data pipeline (`pipeline/build_drafts.py`): 1,697 valid games, with checks and inferred roles
-- [x] Draft rules checked against LoL Esports: Fearless Draft, plus 2026 First Selection (side and first pick chosen separately)
-- [ ] Demo video, final METHODOLOGY.md and AI_SHOWCASE.md (drafts are in the repo)
+The first three commits (MVP, GRID pipeline, Self-scout) were written by Grok Bot, an AI assistant run by Cliff Tomkulak. The feature commits after that were built with Junie in WebStorm 2026.3.1. [`docs/AI_SHOWCASE.md`](docs/AI_SHOWCASE.md) describes each session, with screenshots.
 
 ## License
 
